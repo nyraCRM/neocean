@@ -55,17 +55,20 @@ export default function FilePage() {
           {file.media_type.startsWith("image/") ? (
             // Original blob from the backend; next/image cannot optimize an authenticated API URL.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={fileUrl(file.id)} alt="" style={{ maxWidth: "100%" }} />
+            <img src={fileUrl(file.id)} alt={file.filename} style={{ maxWidth: "100%" }} />
           ) : null}
           {file.media_type === "application/pdf" ? <iframe title={file.filename} src={fileUrl(file.id)} style={{ width: "100%", height: 480, border: "1px solid var(--hair)" }} /> : null}
-          {file.extraction_ok ? <pre className="markdown">{file.extracted_text}</pre> : <p>Text extraction failed. The file is stored and searchable by filename.</p>}
+          {file.extraction_ok === true ? <pre className="markdown">{file.extracted_text}</pre> : null}
+          {file.extraction_ok === false ? <p>Text extraction failed. The file is stored and searchable by filename.</p> : null}
+          {file.extraction_ok == null ? <p>Text extraction is still running. The file is stored and searchable by filename.</p> : null}
           <DeleteControl onDelete={async () => { await api(`/v1/files/${id}`, { method: "DELETE" }); router.push("/browse"); }} />
         </>
       ) : null}
       {file && edit ? (
         <form className="stack" onSubmit={save}>
+          <h1 className="view-title">Edit file metadata</h1>
           <label className="field-label" htmlFor="filename">Filename</label>
-          <input id="filename" value={filename} onChange={(e) => setFilename(e.target.value)} />
+          <input id="filename" type="text" value={filename} onChange={(e) => setFilename(e.target.value)} />
           <div className="row">
             <button className="btn" type="submit">Save changes</button>
             <button className="btn-secondary" type="button" onClick={() => { setEdit(false); setFilename(file.filename); }}>Discard changes</button>

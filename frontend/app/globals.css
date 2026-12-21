@@ -5,6 +5,7 @@
   --p-muted: #646e83;
   --p-action: #e25f50;
   --p-action-ink: #111111;
+  --p-link: #c24132;
   --hair: rgba(20, 33, 61, 0.14);
   --font: "Host Grotesk", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -19,7 +20,9 @@ body {
   color: var(--p-ink);
   background: var(--p-bg);
 }
-code, .score, textarea { font-family: var(--mono), ui-monospace, Menlo, Consolas, monospace; }
+code, .score, textarea, pre { font-family: var(--mono), ui-monospace, Menlo, Consolas, monospace; }
+a { color: var(--p-link); text-decoration: underline; }
+a:visited { color: var(--p-link); }
 
 .skip {
   position: absolute;
@@ -29,7 +32,9 @@ code, .score, textarea { font-family: var(--mono), ui-monospace, Menlo, Consolas
   padding: 8px 12px;
   background: var(--p-ink);
   color: #fff;
+  text-decoration: none;
 }
+.skip:visited { color: #fff; }
 .skip:focus { top: 12px; }
 
 .app {
@@ -44,6 +49,7 @@ code, .score, textarea { font-family: var(--mono), ui-monospace, Menlo, Consolas
   display: flex;
   flex-direction: column;
   gap: 24px;
+  background: var(--p-surface);
 }
 
 .brand {
@@ -90,8 +96,9 @@ code, .score, textarea { font-family: var(--mono), ui-monospace, Menlo, Consolas
 .rail-foot button, .rail-foot a {
   background: none;
   border: 0;
-  padding: 0;
-  color: var(--p-action);
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--p-link);
   font: inherit;
   cursor: pointer;
   text-decoration: underline;
@@ -99,7 +106,7 @@ code, .score, textarea { font-family: var(--mono), ui-monospace, Menlo, Consolas
 
 .main-col { min-width: 0; display: flex; flex-direction: column; }
 .top {
-  height: var(--top);
+  min-height: var(--top);
   border-bottom: 1px solid var(--hair);
   display: flex;
   align-items: center;
@@ -107,6 +114,7 @@ code, .score, textarea { font-family: var(--mono), ui-monospace, Menlo, Consolas
   padding: 0 32px;
   gap: 12px;
 }
+.top .row { flex-wrap: nowrap; }
 .top-label { margin: 0; font-size: 16px; font-weight: 500; }
 .menu-btn { display: none; }
 
@@ -116,6 +124,7 @@ code, .score, textarea { font-family: var(--mono), ui-monospace, Menlo, Consolas
   border-radius: 4px;
   font: 500 16px/1 var(--font);
   cursor: pointer;
+  white-space: nowrap;
 }
 .btn {
   border: 0;
@@ -153,8 +162,8 @@ label.field-label, .stack label {
   font-weight: 500;
 }
 
-input[type="text"], input[type="password"], input[type="search"], input[type="url"],
-input[type="number"], input[type="date"], textarea, select {
+input:not([type]), input[type="text"], input[type="password"], input[type="search"], input[type="url"],
+input[type="number"], input[type="date"], input[type="file"], textarea, select {
   width: 100%;
   min-height: 48px;
   padding: 0 14px;
@@ -163,6 +172,14 @@ input[type="number"], input[type="date"], textarea, select {
   font: 400 16px/1.5 var(--font);
   color: var(--p-ink);
   background: var(--p-bg);
+}
+input[type="file"] { padding: 10px 14px; }
+label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-right: 12px;
 }
 textarea { min-height: 240px; padding: 12px 14px; font-family: var(--mono); font-size: 13px; }
 input:focus, textarea:focus, select:focus, a:focus-visible, button:focus-visible {
@@ -173,7 +190,8 @@ input:focus, textarea:focus, select:focus, a:focus-visible, button:focus-visible
 .rewrite { margin: 8px 0 0; font-size: 13px; line-height: 18px; color: var(--p-muted); }
 .rewrite code { font-family: var(--mono); font-size: 13px; color: var(--p-ink); }
 
-.filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; align-items: center; }
+.filters .field-label { margin-bottom: 0; }
 .filters select {
   width: auto;
   height: 44px;
@@ -183,7 +201,14 @@ input:focus, textarea:focus, select:focus, a:focus-visible, button:focus-visible
 .answer { margin: 16px 0 8px; padding: 12px 0 4px; border-top: 1px solid var(--hair); }
 .answer h2 { margin: 0 0 8px; font-size: 13px; line-height: 18px; font-weight: 500; }
 .answer p { margin: 0 0 8px; font-size: 16px; line-height: 26px; }
-.cite { display: inline-block; margin: 0 0 8px; font-size: 13px; line-height: 18px; color: var(--p-action); }
+.cite { display: inline-flex; align-items: center; min-height: 44px; margin: 0 0 8px; font-size: 13px; line-height: 18px; color: var(--p-link); }
+.work p > a, .work li > a, .tree a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.brand, .nav a, .results a, table.data a { color: inherit; text-decoration: none; }
+.brand:visited, .nav a:visited, .results a:visited, table.data a:visited { color: inherit; }
 
 .results { list-style: none; margin: 8px 0 0; padding: 0; }
 .results a {
@@ -225,6 +250,13 @@ input:focus, textarea:focus, select:focus, a:focus-visible, button:focus-visible
 .props { display: grid; grid-template-columns: 160px 1fr; gap: 8px 16px; }
 .markdown { max-width: 62ch; }
 .markdown h2, .markdown h3 { letter-spacing: -0.035em; font-weight: 500; }
+pre.markdown {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 18px;
+  max-width: 62ch;
+}
 table.data { width: 100%; border-collapse: collapse; }
 table.data th, table.data td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--hair); }
 table.data a { color: inherit; }
@@ -239,7 +271,21 @@ table.data a { color: inherit; }
 .signin .btn { width: 100%; margin-top: 8px; }
 .error { margin: 12px 0 0; font-size: 13px; }
 
-.sheet { display: none; }
+.sheet {
+  border: 0;
+  padding: 16px;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  background: var(--p-bg);
+  color: var(--p-ink);
+}
+.sheet::backdrop { background: var(--p-bg); }
+.sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
 
 @media (max-width: 1023px) {
   .app { grid-template-columns: 1fr; }
@@ -248,15 +294,16 @@ table.data a { color: inherit; }
   .top, main.work { padding-left: 24px; padding-right: 24px; }
   .results a { grid-template-columns: 64px 1fr; }
   .score { grid-column: 2; grid-row: auto; }
-  .sheet.open {
-    display: flex;
-    position: fixed;
-    inset: 0;
-    background: var(--p-bg);
-    z-index: 10;
-    flex-direction: column;
-    padding: 16px;
+}
+
+@media (max-width: 720px) {
+  .top {
+    flex-wrap: wrap;
+    align-items: center;
+    padding-top: 6px;
+    padding-bottom: 6px;
   }
+  .top > .btn, .top > .btn-secondary { flex: 1 0 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

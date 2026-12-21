@@ -72,7 +72,7 @@ export default function PageView() {
         <form className="stack" onSubmit={save}>
           <h1 className="view-title">Edit this page</h1>
           <label className="field-label" htmlFor="title">Title</label>
-          <input id="title" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input id="title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} />
           <label className="field-label" htmlFor="body">Markdown</label>
           <textarea id="body" value={body} onChange={(e) => setBody(e.target.value)} />
           <div className="row">

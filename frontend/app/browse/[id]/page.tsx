@@ -60,12 +60,12 @@ export default function SpaceBrowsePage() {
           </ul>
           <form className="stack" onSubmit={createPage}>
             <label className="field-label" htmlFor="page-title">Page title</label>
-            <input id="page-title" value={pageTitle} onChange={(e) => setPageTitle(e.target.value)} />
+            <input id="page-title" type="text" value={pageTitle} onChange={(e) => setPageTitle(e.target.value)} />
             <button className="btn-secondary" type="submit">Create page</button>
           </form>
           <form className="stack" onSubmit={createTable}>
             <label className="field-label" htmlFor="table-title">Table title</label>
-            <input id="table-title" value={tableTitle} onChange={(e) => setTableTitle(e.target.value)} />
+            <input id="table-title" type="text" value={tableTitle} onChange={(e) => setTableTitle(e.target.value)} />
             <button className="btn-secondary" type="submit">Create table</button>
           </form>
           <form className="stack" onSubmit={upload}>
@@ -92,7 +92,13 @@ function TreeItem({ node }: { node: Node }) {
   return (
     <li>
       {node.children.length ? (
-        <button className="disclose" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button
+          className="disclose"
+          type="button"
+          aria-expanded={open}
+          aria-label={open ? `Collapse ${node.title}` : `Expand ${node.title}`}
+          onClick={() => setOpen(!open)}
+        >
           {open ? "▾" : "▸"}
         </button>
       ) : null}

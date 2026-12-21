@@ -65,7 +65,7 @@ export default function DatabasePage() {
           </table>
           <form className="stack" onSubmit={addRecord} style={{ marginTop: 24 }}>
             <label className="field-label" htmlFor="new-title">Title</label>
-            <input id="new-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <input id="new-title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} />
             <button className="btn" type="submit">Create record</button>
           </form>
           <DeleteControl onDelete={async () => { await api(`/v1/databases/${id}`, { method: "DELETE" }); router.push("/browse"); }} />

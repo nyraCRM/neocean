@@ -29,6 +29,7 @@ export default function AdminPage() {
   const [grants, setGrants] = useState({ can_read: true, can_write: false, can_delete: false });
   const [secret, setSecret] = useState("");
   const [error, setError] = useState("");
+  const [revokeId, setRevokeId] = useState("");
 
   async function reload() {
     const [s, m, k, r] = await Promise.all([
@@ -80,8 +81,8 @@ export default function AdminPage() {
         setSpaceName("");
         await reload();
       }}>
-        <label className="field-label" htmlFor="space-name">Name</label>
-        <input id="space-name" value={spaceName} onChange={(e) => setSpaceName(e.target.value)} />
+        <label className="field-label" htmlFor="space-name">Space name</label>
+        <input id="space-name" type="text" value={spaceName} onChange={(e) => setSpaceName(e.target.value)} />
         <button className="btn-secondary" type="submit">Create space</button>
       </form>
 
@@ -109,7 +110,7 @@ export default function AdminPage() {
         await reload();
       }}>
         <label className="field-label" htmlFor="new-userid">User id</label>
-        <input id="new-userid" value={userid} onChange={(e) => setUserid(e.target.value)} />
+        <input id="new-userid" type="text" value={userid} onChange={(e) => setUserid(e.target.value)} />
         <label className="field-label" htmlFor="new-password">Password</label>
         <input id="new-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
         <button className="btn-secondary" type="submit">Add member</button>
@@ -138,9 +139,14 @@ export default function AdminPage() {
             ))}
             {!k.revoked_at ? (
               <button className="btn-secondary" type="button" onClick={async () => {
+                if (revokeId !== k.id) {
+                  setRevokeId(k.id);
+                  return;
+                }
                 await api(`/v1/admin/keys/${k.id}/revoke`, { method: "POST" });
+                setRevokeId("");
                 await reload();
-              }}>Revoke key</button>
+              }}>{revokeId === k.id ? "Confirm revoke" : "Revoke key"}</button>
             ) : null}
           </div>
         </li>
@@ -155,8 +161,8 @@ export default function AdminPage() {
         setKeyName("");
         await reload();
       }}>
-        <label className="field-label" htmlFor="key-name">Name</label>
-        <input id="key-name" value={keyName} onChange={(e) => setKeyName(e.target.value)} />
+        <label className="field-label" htmlFor="key-name">Key name</label>
+        <input id="key-name" type="text" value={keyName} onChange={(e) => setKeyName(e.target.value)} />
         <fieldset>
           <legend>Spaces</legend>
           {spaces.map((s) => (

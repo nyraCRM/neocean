@@ -56,7 +56,7 @@ export default function SearchPage() {
         </form>
       </div>
       {result ? (
-        <p className="rewrite">
+        <p className="rewrite" aria-live="polite">
           {result.rewrite_failed
             ? "Rewrite failed. Searched the original prompt."
             : <>Rewritten query: <code>{result.rewritten_query}</code></>}
@@ -77,7 +77,7 @@ export default function SearchPage() {
         </select>
       </div>
       {!searched && !status ? <p>Search pages, records, and files in this workspace.</p> : null}
-      {status ? <p>{status}</p> : null}
+      {status ? <p role="status" aria-live="polite">{status}</p> : null}
       {result?.answer ? (
         <section className="answer" aria-labelledby="answer-label">
           <h2 id="answer-label">Answer</h2>

@@ -17,10 +17,12 @@ export default function SignInPage() {
     event.preventDefault();
     setError("");
     if (!userid.trim()) {
+      setError("Enter a user id.");
       useridRef.current?.focus();
       return;
     }
     if (!password) {
+      setError("Enter a password.");
       passwordRef.current?.focus();
       return;
     }

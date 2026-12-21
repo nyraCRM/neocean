@@ -2,8 +2,9 @@
 
 Working rules for agents on Neocean. Read this before touching code.
 
-Product requirements live in [PRD.md](PRD.md). When this file and the PRD disagree,
-the PRD wins - and flag the conflict instead of silently picking one.
+Product requirements live in [PRD.md](PRD.md). Human UI design lives in [DESIGN.md](DESIGN.md).
+When this file, DESIGN.md, and the PRD disagree, the PRD wins - and flag the conflict
+instead of silently picking one.
 
 ## 1. Two tools, two different jobs
 
@@ -101,12 +102,25 @@ hot ranked results. Search must work correctly with Redis absent or down. Cache 
 keyed by workspace, actor scope, query, and filters so one agent key cannot read another
 key's cached hits.
 
-**Authorization applies inside the ranking query.** Workspace, allowed-space, and archived
+**Authorization applies inside the ranking query.** Workspace, allowed-space, and deleted
 filters belong in the same query path that ranks results. Never retrieve broadly and
 post-filter - that leaks object titles and snippets from disallowed spaces.
 
+**Human login is userid and password.** The Rust backend verifies the password against an
+argon2id hash. Never store, log, or return the plaintext password. The frontend posts the
+credentials and holds only the session. No magic link, Google login, or public signup in v1.
+
 **Scoping rules.** Agent search is limited to the key's allowed spaces. Human search covers
-the whole workspace. Archived or deleted objects do not appear in default results.
+the whole workspace. Deleted objects do not appear in default results.
+
+**MCP grants are per key.** Each agent key independently grants `read`, `write`, and
+`delete`. Read covers search and fetch. Write covers create, update, and upload. Delete
+covers `delete_page`, `delete_database`, `delete_record`, and `delete_file`. A missing grant
+fails the call and does not leak titles or snippets. Space grants still apply.
+
+**Pages and tables nest in one tree.** A page or database parent is the space root, a page,
+or a record. Same space only. No cycles. Search returns the nested object with its parent
+path. Deleting a parent removes descendants from default results. See PRD section 5.
 
 **Every write records provenance:** actor type (human or agent), actor id, timestamp, space.
 Humans use it to audit; agents read it to decide whether to trust a result.
@@ -114,6 +128,10 @@ Humans use it to audit; agents read it to decide whether to trust a result.
 **Tenancy fields from day one.** Persist `workspace_id` / `tenant_id` on core rows, keys, and
 files even though v1 is single-workspace. Do not build org signup, billing, or cross-tenant
 admin.
+
+**Deploy is GitHub to Railway.** Railway hosts the Next.js frontend, the Rust backend, and
+Postgres with `pgvector`. Optional Redis is a Railway service. v1 skips a local backend and
+goes straight to that production deploy. Secrets live in Railway environment variables.
 
 **Rewrite models are locked behind one Rust contract.** The contract returns rewritten text,
 optional filters, and ranking hints - nothing else. DeepInfra `Qwen/Qwen3.5-9B` is the default;
@@ -140,6 +158,10 @@ are load-bearing and must not be re-decided per caller. See PRD section 6.
 - The rewrite contract stays narrow: one rewritten query, plus optional filters and ranking
   hints. Multi-query expansion is deferred and must not be added to the contract without
   revisiting PRD section 12.
+- **Answers are extractive and cited.** When search answers a question, every span is quoted
+  from an already-authorized hit and cites the original object, plus the markdown heading or
+  file page when that locator exists. An unsourced span is dropped. Answer assembly runs after
+  ranking and must not widen the rewrite contract. See PRD section 6.
 
 **Original files stay intact.** Object storage holds the original blob; extracted text is
 written back to Postgres for indexing. No file-size caps. If extraction fails, the file stays
@@ -170,6 +192,7 @@ grow into an editor.
 ```text
 Neocean/
   AGENTS.md
+  DESIGN.md
   PRD.md
   .cursor/
     skills/headroom/SKILL.md   # Headroom skill, versioned with the repo
@@ -184,7 +207,7 @@ Neocean/
     migrations/                # sqlx migrations
   frontend/                    # Next.js: thin search-first UI
     app/                       # search home, browse, object view, correct, audit, admin
-  docker-compose.yml           # postgres + optional redis
+  docker-compose.yml           # unused in v1; Railway hosts Postgres
 ```
 
 Names are proposals for the first commit. Confirm before creating directories.
@@ -195,23 +218,16 @@ None of these work yet - no code exists. They are the intended entry points as e
 lands.
 
 ```bash
-# Postgres 17 + pgvector, and optional Redis
-docker compose up -d postgres redis
-
-# Backend (needs DATABASE_URL, optional REDIS_URL, and provider API keys)
-cargo run -p neocean-api
-
-# Migrations
-sqlx migrate run
-
-# Frontend (needs the backend base URL)
-pnpm dev
-
-# Checks - run before calling anything done
+# Backend checks (no local Postgres required)
 cargo clippy -- -D warnings
 cargo test
+
+# Frontend checks
 pnpm lint
 pnpm build
+
+# Production: push the deploy branch; Railway builds frontend, backend, and runs migrations
+# against Railway Postgres. DATABASE_URL and other secrets live in Railway.
 ```
 
 ## 7. Local environment
@@ -226,22 +242,9 @@ Verified on this machine on 2026-12-20.
 | `rustc` / `cargo` 1.95.0 | Installed | `~/.cargo/bin` |
 | Node v24.15.0 | Installed | |
 | `pnpm` 12.30.1 | Installed | Activated via `corepack` |
-| Postgres 17 + `pgvector` | **Blocked** | See below |
-| Docker | Not installed | No container runtime present |
+| Local Postgres 17 + `pgvector` | Skipped | v1 goes straight to Railway production |
+| Docker | Not required | No local container runtime needed for v1 |
 
-**Postgres is currently blocked.** Homebrew here is an x86_64 install under Rosetta
-(`HOMEBREW_PREFIX=/usr/local`, `CPU: westmere`, `macOS 27.2.1-x86_64`) on an arm64 Mac, and it
-reports `Clang: N/A`. `postgresql@17` has no bottles for this platform, so it builds from
-source - which needs a compiler that is not available. `brew install gcc` also fails because
-`gmp` needs a compiler to build. `pgvector` additionally needs `cmake`, which has the same
-problem.
-
-Unblocking options, none applied:
-
-1. Install an arm64 Homebrew at `/opt/homebrew` and use that instead of `/usr/local`.
-2. Install Docker Desktop or OrbStack and run Postgres via `docker compose`, which matches the
-   intended command in section 6 anyway.
-3. Repair the Command Line Tools so `libxcrun` resolves for the current architecture.
-
-Postgres is required for any backend work. Do not start backend work until one of these is
-resolved.
+**v1 skips the local backend.** The workspace is single-user for now. Code against Railway:
+push to GitHub, Railway runs the frontend, the Rust backend, and Postgres with `pgvector`.
+Do not block backend work on local Postgres or Docker. Do not fake a local Postgres.

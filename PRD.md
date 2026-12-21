@@ -22,8 +22,9 @@ Agents are the main authors and the main readers.
 Jobs:
 
 - Find the most relevant pages, records, and files for a task without writing a precise query.
+- Get an answer to a natural-language question, with each claim sourced to the original object and, when the object has one, the section.
 - Read a retrieved object in a form that is complete enough to act on.
-- Create and update pages, database records, and files directly through MCP.
+- Create, update, and delete pages, database records, and files directly through MCP, within the grants on their key.
 - Stay inside the spaces their API key is allowed to touch.
 
 ### Secondary user: humans
@@ -33,6 +34,7 @@ Humans share one workspace. They are not the main authors.
 Jobs:
 
 - Search and browse what agents wrote.
+- Read a sourced answer to a question, and open the cited document and section.
 - Audit provenance: who or which agent wrote this, and when.
 - Correct or override agent-written content when it is wrong.
 - Manage spaces, membership, and scoped agent keys.
@@ -42,10 +44,11 @@ Jobs:
 
 1. **Search-first, not editor-first.** The main path is fast search in the UI or an MCP `search` call. The human UI exists to browse, correct, and audit.
 2. **Ranking over authoring chrome.** Query rewriting and hybrid retrieval matter more than a sophisticated editor. Users and agents will not write precise queries.
-3. **Dual content model.** Free-text pages and structured database records both exist, and both influence ranking.
-4. **Original files stay intact.** PDFs, images, and other uploads are stored as-is. Text is extracted for indexing. The brief specifies no file-size caps.
-5. **API- and MCP-native.** Agents should be able to run a full read/write loop without the UI. The UI remains necessary for trust, correction, and administration.
-6. **Scoped agents, shared humans.** Humans in the workspace share content. Each agent key is limited to allowed spaces.
+3. **Answers stay sourced.** A question is answered from retrieved text. Every sentence of that answer cites the original object, and the section when the object has headings. An unsourced sentence is not an answer.
+4. **Dual content model.** Free-text pages and structured database records both exist, and both influence ranking.
+5. **Original files stay intact.** PDFs, images, and other uploads are stored as-is. Text is extracted for indexing. The brief specifies no file-size caps.
+6. **API- and MCP-native.** Agents should be able to run a full read, write, and delete loop without the UI, when the key is granted those actions. The UI remains necessary for trust, correction, and administration.
+7. **Scoped agents, shared humans.** Humans in the workspace share content. Each agent key is limited to allowed spaces, and to the read, write, and delete grants on that key.
 
 ## 4. v1 scope
 
@@ -57,21 +60,23 @@ v1 ships one hosted workspace with:
 - Search across those objects
 - A thin human UI
 - An MCP server and HTTP API
-- Human accounts and scoped agent API keys
+- Human accounts that sign in with a userid and password, and scoped agent API keys
 - Spaces as the permission boundary
 
 ### In scope
 
-- Create, read, update, and archive pages, databases, records, and files
-- Nested pages for organization
+- Create, read, update, and delete pages, databases, records, and files
+- Nested pages and tables: a table can live inside a page or under a row, and a page can live under a page or under a row, to any depth in the same space
 - Database properties and relations between records
 - Attach files to pages and records
 - Store original files in object storage and index extracted text
 - Natural-language search with query rewriting, hybrid keyword/vector retrieval, and metadata-aware ranking
-- MCP tools that perform the same operations as the API, scoped by agent key
-- Human UI for search, browse, audit, correction, space management, key management, and rewrite-provider selection
+- Sourced answers to questions: quoted from retrieved objects, cited to the original document and, when possible, the section
+- MCP tools for read (including search), write, and delete, scoped by agent key. An admin grants each of those three actions on each key
+- Human sign-in with userid and password; passwords stored as argon2id hashes
+- Human UI for sign-in, search, browse, audit, correction, space management, key management, and rewrite-provider selection
 - Activity history sufficient for a human to see what changed and which actor changed it
-- Single-workspace deployment: Next.js frontend, Rust backend, fast Postgres, optional Redis, object storage
+- Single-workspace deployment from GitHub to Railway: Next.js frontend, Rust backend, Postgres, optional Redis, object storage
 - Data model prepared for later multi-tenancy (`workspace_id` / `tenant_id` on core rows)
 
 ### Non-goals for v1
@@ -97,18 +102,33 @@ v1 has one workspace. Every object belongs to that workspace. Core tables carry 
 A space is the permission and retrieval boundary inside the workspace.
 
 - Humans in the workspace can access every space.
-- An agent key is granted one or more spaces.
-- Search, reads, and writes for an agent are filtered to those spaces.
-- Pages, databases, and files live in exactly one space.
+- An agent key is granted one or more spaces, and any combination of read, write, and delete.
+- Search, reads, writes, and deletes for an agent are filtered to those spaces, and to the key’s action grants.
+- Pages, databases, records, and files live in exactly one space.
+
+### Nesting
+
+Pages and databases share one parent tree inside a space. Nesting is recursive.
+
+- A page or a database has one parent: the space root, a page, or a record.
+- A table can live inside a document: its parent is that page.
+- A page can live under a table row: its parent is that record.
+- A table can live under a row, and a page can live under a page. Children of those children follow the same rule, with no extra depth cap in v1.
+- A record belongs to exactly one database. The record is the row. Child pages and child tables hang off that row.
+- Parent and child stay in the same space. A move that would cross spaces fails.
+- A parent cannot be moved under itself or under one of its descendants.
+- Opening a page shows its body, then its child pages and child tables. Opening a record shows its properties, then its child pages and child tables. Opening a table shows its rows; a row opens the record.
+- Search still returns the nested object itself. The hit and any citation include the parent path, so a human or agent can see where it sits.
+- Deleting a page, database, or record also removes its descendants from default search and browse. A deleted file still keeps the original blob.
 
 ### Pages
 
 A page is a titled document with a body.
 
 - Body format for v1 is markdown. This is the working default until a later decision on blocks.
-- Pages can nest under a parent page in the same space.
 - Pages can link to database records and files.
 - Pages store created/updated timestamps and actor (human user or agent key).
+- Markdown headings are the section boundary. A search hit or citation on a page names the nearest heading above the matched text, when the page has headings. Heading anchors are stable enough that a citation can open the page at that section.
 
 ### Databases
 
@@ -127,6 +147,7 @@ A file is an original blob plus extracted text.
 - Extracted text is indexed for search.
 - Files can stand alone in a space or attach to a page or record.
 - Images and PDFs are first-class. Other common document types should extract text when a reliable extractor exists; otherwise the file remains stored and searchable by filename and metadata.
+- When extraction keeps headings or page breaks, a file hit or citation names that section or page. When it does not, the citation names the file.
 
 ### Provenance
 
@@ -141,7 +162,7 @@ Humans use this during audit. Agents can read it when deciding whether to trust 
 
 ## 6. Search and retrieval
 
-Search retrieval is the most important part of Neocean. Pages, databases, files, MCP, and the UI exist so that a natural-language prompt can become a ranked result quickly and accurately.
+Search retrieval is the most important part of Neocean. Pages, databases, files, MCP, and the UI exist so that a natural-language prompt can become a ranked result quickly and accurately. When the prompt is a question, search also returns an answer. That answer is taken from the retrieved objects and cites those objects.
 
 ### Query path
 
@@ -155,9 +176,22 @@ Search retrieval is the most important part of Neocean. Pages, databases, files,
 6. Postgres executes the search. Keyword retrieval and vector retrieval both run in Postgres, with space, object type, and other metadata applied as filters.
 7. Fuse the streams and rank using free text and structured metadata together: space, object type, database properties, recency, and relations (see Ranking pipeline).
 8. Cap per-source dominance, then optionally rerank the top candidates (see Result diversity and Reranking).
-9. Return a ranked list with object type, title, snippet, space, score, and identifiers needed to fetch the full object.
+9. Return a ranked list with object type, title, snippet, space, score, section when known, parent path when nested, and identifiers needed to fetch the full object.
+10. When the prompt asks a question and retrieval found supporting text, also return an answer. The answer quotes retrieved text. It does not paraphrase past the cited passage in v1. Each quoted span carries a citation: object type, title, id, and section heading or file page when that locator exists. A span with no citation is dropped. If nothing retrieved supports an answer, return the ranked list only.
 
-The rewrite-and-search path must feel instant for interactive human use and cheap enough for repeated agent calls. Search is the fastest way to find something; browsing the tree is secondary.
+The rewrite-and-search path must feel instant for interactive human use and cheap enough for repeated agent calls. Search is the fastest way to find something; browsing the tree is secondary. Answer assembly runs after ranking, on the already-authorized hits, and must not delay the ranked list when it fails: return the list, omit the answer.
+
+### Sourced answers
+
+Ranking finds the objects. The answer quotes them.
+
+- **Extractive in v1.** The answer text is copied from page bodies, record fields, or extracted file text that already passed ranking and authorization. A later generative answer, if added, still has to cite the same objects and sections; it must not replace this contract.
+- **Citation target.** A page citation names the page and the markdown heading above the quoted span, when the page has headings. A file citation names the file and the extracted heading or PDF page when extraction kept that locator. A record citation names the database and the record; records have no section.
+- **Section after ranking.** Ranking stays at object level. After a hit is authorized, the backend locates the best matching span in that object's text and attaches the heading or page above it. A separate chunk index is not required for v1.
+- **Same scope as search.** Citations use only objects the caller can already see. A citation never names a title, snippet, or section from a disallowed space.
+- **Open the source.** A citation is enough to fetch the object and, when a section exists, to land on that section. Humans click it in the UI. Agents call `get_page`, `get_file`, or the record read with the cited id.
+
+The rewrite contract stays a rewrite. Answer assembly is a separate step after retrieval. It does not widen the rewrite JSON.
 
 ### Ranking pipeline
 
@@ -213,7 +247,7 @@ Postgres is both the source of truth and the search engine for v1.
 
 - Pages, records, extracted file text, metadata, and embeddings live in Postgres.
 - Full-text indexes and vector indexes must be designed for low-latency hybrid search, not added as an afterthought.
-- Authorization filters (workspace, allowed spaces, archived state) apply in the same query path that ranks results.
+- Authorization filters (workspace, allowed spaces, deleted state) apply in the same query path that ranks results.
 - The index is derived from source rows and can be rebuilt.
 
 A separate search cluster is out of scope for v1 unless Postgres cannot meet the retrieval bar.
@@ -231,8 +265,11 @@ Redis is optional. When enabled, it caches hot retrieval artifacts such as rewri
 
 - Agent search is limited to the key’s allowed spaces.
 - Human search covers the whole workspace, with optional space filters.
-- Deleted or archived objects do not appear in default results.
+- Deleted objects do not appear in default results.
 - File hits include extracted-text snippets when extraction succeeded.
+- Each hit includes the section heading or file page when that locator can be recovered from the matched span.
+- Each nested hit includes its parent path.
+- An answer, when returned, is made only of cited spans from those hits.
 - Structured filters (space, type, database, property) can constrain a natural-language query.
 - The rewrite step may turn a vague prompt into keywords, filters, and synonyms; it must not bypass space scoping.
 - The rewrite step rewrites one query. It does not generate multiple query variants to be fused (see Open questions: multi-query expansion).
@@ -245,32 +282,57 @@ The Rust retrieval service, fast Postgres, optional Redis, and admin-toggle rewr
 
 v1 requires an MCP server, hosted by the Rust backend. Agents write directly; there is no draft-and-approve queue.
 
-Every MCP and API call authenticates with an agent key or a human session. Agent calls are authorized against the key’s allowed spaces. A call that names an object outside those spaces fails.
+Every MCP and API call authenticates with an agent key or a human session. Agent calls are authorized against the key’s allowed spaces and against the key’s action grants: read, write, and delete. A call that names an object outside those spaces fails. A call whose action is not granted on the key fails. Failed authorization does not leak object titles or snippets.
 
 ### Required MCP tools
 
+MCP offers three services. An admin grants each service on each key.
+
+| Service | Grant | Tools |
+| --- | --- | --- |
+| Read | `read` | `search`, `get_page`, `list_databases`, `get_database`, `query_records`, `get_record`, `get_file` |
+| Write | `write` | `create_page`, `update_page`, `create_database`, `update_database`, `create_record`, `update_record`, `upload_file` |
+| Delete | `delete` | `delete_page`, `delete_database`, `delete_record`, `delete_file` |
+
 | Tool | Purpose |
 | --- | --- |
-| `search` | Natural-language ranked retrieval across allowed spaces |
-| `get_page` | Fetch a page by id |
-| `create_page` | Create a page in an allowed space |
+| `search` | Natural-language ranked retrieval across allowed spaces. When the prompt is a question, the same call returns a sourced answer with citations to object and section |
+| `get_page` | Fetch a page by id, including child pages and child tables. Heading anchors let a search citation open the page at a section |
+| `create_page` | Create a page in an allowed space. Parent may be the space root, a page, or a record |
 | `update_page` | Update title, body, parent, or links |
-| `list_databases` | List databases in allowed spaces |
+| `delete_page` | Delete a page and its descendants. They leave default search and browse |
+| `list_databases` | List databases in allowed spaces, including nested ones |
 | `get_database` | Fetch schema and, optionally, records |
+| `create_database` | Create a table in an allowed space. Parent may be the space root, a page, or a record |
+| `update_database` | Update title, schema, or parent |
+| `delete_database` | Delete a table, its records, and their descendants. They leave default search and browse |
 | `query_records` | Filter or search records in a database |
+| `get_record` | Fetch a record, its properties, and its child pages and tables |
 | `create_record` | Create a record |
 | `update_record` | Update record properties |
+| `delete_record` | Delete a record and its descendants. They leave default search and browse |
 | `upload_file` | Store a file and attach it when requested |
 | `get_file` | Fetch file metadata and extracted text |
+| `delete_file` | Delete a file. It leaves default search and browse. The original blob stays stored |
 
 The HTTP API exposes the same operations for non-MCP clients.
 
 ### Write semantics
 
 - Agent writes commit immediately.
-- Humans can later edit or archive the result in the UI.
+- Humans can later edit or delete the result in the UI.
 - There is no approval workflow in v1.
 - Failed authorization does not leak object titles or snippets from disallowed spaces.
+- A deleted object does not appear in default search or browse. Delete is the v1 removal path for agents and humans.
+
+### Key grants
+
+- Read, write, and delete are independent. A key may have any combination, including read without write, write without delete, or delete without write.
+- A key with no grants can authenticate and still cannot call a tool.
+- Read covers search and every get, list, and query tool.
+- Write covers create, update, and upload. Write does not include delete.
+- Delete covers `delete_page`, `delete_database`, `delete_record`, and `delete_file`.
+- Space grants still apply. A write or delete outside the key’s spaces fails even when the action is granted.
 
 ## 8. Human UI
 
@@ -278,12 +340,12 @@ The UI is intentionally thin.
 
 Required surfaces:
 
-- **Search:** the home view. Natural-language prompt, ranked results from the Rust retrieval path, filters for space and object type.
-- **Browse:** space list, page tree, database table view, file list.
-- **Object view:** read a page, record, or file, including extracted text and provenance.
-- **Correct:** edit page markdown, record fields, and file metadata; archive objects.
+- **Search:** the home view. Natural-language prompt, a sourced answer when the prompt is a question, ranked results from the Rust retrieval path, filters for space and object type. Each answer citation opens the original object, and the section when one is cited.
+- **Browse:** space list and one mixed tree of pages and tables, including tables inside pages and pages under rows. Files stay a separate list. A table opens as records; a row opens the record.
+- **Object view:** read a page, record, table, or file, including extracted text, provenance, and nested children.
+- **Correct:** edit page markdown, record fields, and file metadata; delete objects.
 - **Audit:** recent changes with actor and timestamp.
-- **Admin:** manage spaces, human members, and agent keys, including which spaces a key can access. Admins can also toggle the active rewrite model between DeepInfra `Qwen/Qwen3.5-9B` and Groq `openai/gpt-oss-20b`.
+- **Admin:** manage spaces, human members, and agent keys, including which spaces a key can access and whether that key may read, write, and delete. Admins can also toggle the active rewrite model between DeepInfra `Qwen/Qwen3.5-9B` and Groq `openai/gpt-oss-20b`.
 
 Humans can create content in the UI. The UI should not grow into a Notion-class editor in v1.
 
@@ -292,15 +354,20 @@ Humans can create content in the UI. The UI should not grow into a Notion-class 
 ### Humans
 
 - Authenticated human users belong to the single workspace.
-- All workspace humans can read and write every space in v1.
-- Human login method is still open; the PRD requires authenticated sessions, not a specific identity provider.
+- All workspace humans can read, write, and delete in every space in v1.
+- A human signs in with a userid and a password. There is no magic link, Google login, or public signup in v1.
+- An admin creates the human account and sets the userid and initial password. An admin can later set a new password on that account.
+- The password is hashed with argon2id before it is stored. The backend never stores, logs, or returns the plaintext password. Login sends the password to the Rust backend over TLS; the frontend never hashes or stores it.
+- A successful sign-in starts an authenticated session. A failed sign-in returns one message: "User id or password is incorrect." It does not say which field was wrong.
+- Sign-out ends the session. A request with no valid session cannot search, read, write, or delete.
 
 ### Agents
 
 - Agents authenticate with API keys.
-- Each key has a name, secret, allowed space list, and created/revoked timestamps.
-- Keys can be read-only or read-write.
+- Each key has a name, secret, allowed space list, read grant, write grant, delete grant, and created/revoked timestamps.
+- An admin sets read, write, and delete independently on each key.
 - A revoked key stops working immediately.
+- A call that needs a grant the key does not have fails. The failure does not leak object titles or snippets.
 
 ### Tenancy
 
@@ -322,7 +389,19 @@ v1 is a hosted cloud system with a clear split: Next.js for the human UI, Rust f
 
 Postgres remains the source of truth. Redis, when present, is a speed layer. The search index is derived and rebuildable.
 
-The Next.js app can be hosted on Vercel. The Rust backend runs as a hosted service that can keep persistent connections to Postgres and Redis.
+### Deployment
+
+v1 deploys from GitHub to Railway. Vercel is not the host.
+
+- Connect the GitHub repo to Railway. A push to the deploy branch builds and releases.
+- Railway runs the Next.js frontend and the Rust backend as separate services.
+- Railway Postgres is the hosted database. It must provide `pgvector`. Optional Redis is a Railway Redis service.
+- The frontend talks to the Rust backend URL. It still does not query Postgres.
+- The Rust service keeps persistent connections to Postgres and Redis.
+- Secrets stay in Railway environment variables: `DATABASE_URL`, optional `REDIS_URL`, rewrite-provider keys, and session secrets.
+- Original files use object storage. A Railway volume is enough for v1 until a separate object store is chosen.
+
+v1 skips a local backend. The workspace is single-user for now, so development and first use run against Railway production. Do not block coding on local Postgres or Docker.
 
 ## 11. Success metrics
 
@@ -331,12 +410,13 @@ v1 is successful if agents can use Neocean as their knowledge system and humans 
 | Metric | v1 intent |
 | --- | --- |
 | Retrieval quality | For a held-out set of natural-language questions, the needed object appears in the top results often enough that agents can complete the task without browsing. Measured as Recall@k and nDCG@10 on the eval set |
+| Answer citation | For the same questions, a returned answer quotes retrieved text, every span cites an object the caller can read, and the cited section matches the span when the object has headings. An answer with an unsourced span fails |
 | Rerank lift | nDCG@10 with reranking on versus off, on the same eval set. Reranking ships enabled only if it lifts the number |
 | Degradation check | When the vector stream is empty (embeddings off, index cold), lexical-only search still returns the expected top result. Fusion must not collapse because a stream is absent |
 | Time to first useful result | Rewrite plus Postgres retrieval returns a usable ranked list quickly enough for interactive agent and human use, with Redis optional for repeat queries |
-| Agent task completion | An agent with a scoped key can search, read, write, and attach files through MCP without the UI |
+| Agent task completion | An agent with a scoped key can search, read, write, delete, and attach files through MCP without the UI, when those grants are on the key |
 | Human correction rate | Humans can find and fix bad agent writes; correction volume is visible so quality can be judged |
-| Authorization correctness | Agent keys never retrieve or mutate objects outside allowed spaces |
+| Authorization correctness | Agent keys never retrieve or mutate objects outside allowed spaces, and never perform read, write, or delete unless that grant is on the key |
 | Auditability | A human can see who wrote or changed an object and when |
 
 Exact numeric thresholds should be set once a retrieval eval set exists. The product requirement is that ranking quality is measurable, not assumed. Recall@k, nDCG@10, and the rerank-lift delta are the three numbers that decide whether the default weights and the rerank flag are correct.
@@ -347,10 +427,9 @@ These do not block the PRD. They do affect implementation:
 
 1. **Page format:** markdown is the v1 default. Confirm whether any block structure is required later.
 2. **Embeddings and rerank providers:** which services handle embeddings and optional rerank.
-3. **Human login:** email magic link, Google, or another provider.
-4. **File extraction coverage:** which file types must extract text in v1 beyond PDF and plain text.
-5. **Eval set:** the first corpus and questions used to judge ranking quality.
-6. **Rust host:** where the Rust backend runs in the cloud, with persistent Postgres and optional Redis connections.
+3. **File extraction coverage:** which file types must extract text in v1 beyond PDF and plain text.
+4. **Eval set:** the first corpus and questions used to judge ranking quality.
+Human login is locked: userid and password, password stored as an argon2id hash. Deploy is locked: GitHub to Railway for the frontend, backend, and Postgres.
 
 ### Deferred: multi-query expansion
 
@@ -366,15 +445,18 @@ Rewrite models are locked: admin toggles DeepInfra `Qwen/Qwen3.5-9B` (default) o
 
 Neocean v1 is ready when all of the following are true:
 
-- A human can sign in to the hosted app, search the workspace, open a result, and correct it.
-- A human can create spaces and issue an agent key limited to selected spaces.
-- An agent with that key can search, create and update pages and records, upload a file, and retrieve it through MCP.
-- The same agent cannot read or write a space outside the key’s grant.
+- A human can sign in with a userid and password, search the workspace, read a sourced answer, open the cited document and section, and correct the object. A wrong userid or password does not start a session. The stored password is an argon2id hash, not the plaintext.
+- A human can create spaces and issue an agent key limited to selected spaces, with read, write, and delete granted independently.
+- An agent with a key granted read, write, and delete can search, create, update, and delete pages, tables, and records, upload a file, and retrieve it through MCP. The agent can put a table inside a page and a page under a row.
+- The same agent cannot read, write, or delete in a space outside the key’s grant.
+- A key granted only read can search and fetch, and cannot create, update, or delete. A key granted write but not delete can create and update, and cannot delete.
 - Uploaded files keep the original blob and, when extraction works, are findable by extracted text.
 - A natural-language prompt is rewritten into a search query through the active model, DeepInfra `Qwen/Qwen3.5-9B` or Groq `openai/gpt-oss-20b`, then executed as ranked hybrid retrieval in Postgres.
+- A question returns an answer quoted from retrieved objects. Each span cites the original object, and the section or file page when that locator exists. Opening the citation lands on that object.
 - Lexical and vector streams are fused by RRF with per-active-stream normalization; when the vector stream is empty, lexical-only results still rank correctly.
 - Reranking can be toggled, and a reranker failure falls back to the fused ordering without error.
 - An admin can toggle the rewrite model. If rewrite fails, search still runs on the raw prompt.
 - Redis can be enabled as a cache and can be left off without breaking search.
 - The Next.js UI and MCP clients both reach search through the Rust backend.
 - Pages, databases, files, and search all work in the single hosted workspace.
+- A table can be nested inside a page, and a page can be nested under a row. Further nesting of pages and tables works in the same space. Search finds the nested object and shows its parent path.

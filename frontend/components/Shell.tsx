@@ -4,6 +4,11 @@ import { AppShell } from "@astryxdesign/core/AppShell";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { Button } from "@astryxdesign/core/Button";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import {
+  DropdownMenu,
+  DropdownMenuDivider,
+  DropdownMenuItem,
+} from "@astryxdesign/core/DropdownMenu";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Link } from "@astryxdesign/core/Link";
@@ -22,7 +27,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState, useSyncExternalStore } from "react";
-import { FolderIcon, KeyIcon, ObjectIcon, UsersIcon } from "@/components/Icons";
+import { CogIcon, FolderIcon, KeyIcon, ObjectIcon, UserIcon, UsersIcon } from "@/components/Icons";
 import { api, Me, objectHref, Space } from "@/lib/api";
 
 type TreeNode = { object_type: string; id: string; title: string; children: TreeNode[] };
@@ -31,16 +36,15 @@ type SpaceTree = { space: Space; tree: TreeNode[] };
 const NAV = [
   { href: "/", label: "Search", group: "Workspace", icon: "search" as const },
   { href: "/browse", label: "Browse", group: "Workspace", icon: FolderIcon },
-  { href: "/audit", label: "Audit", group: "Workspace", icon: "clock" as const },
+  { href: "/spaces", label: "Spaces", group: "Workspace", icon: "viewColumns" as const, admin: true },
   { href: "/keys", label: "API Keys", group: "Developer", icon: KeyIcon, admin: true },
-  { href: "/admin", label: "Settings", group: "Developer", icon: "wrench" as const, admin: true },
 ] as const;
 
 const SETTINGS_NAV = [
-  { href: "/admin", label: "Spaces", group: "Organization", icon: FolderIcon },
-  { href: "/admin/members", label: "Team", group: "Organization", icon: UsersIcon },
-  { href: "/admin/rewrite", label: "Rewrite", group: "Organization", icon: "search" as const },
-  { href: "/admin/account", label: "Account", group: "Personal", icon: "wrench" as const },
+  { href: "/settings/profile", label: "Profile", group: "Account", icon: UserIcon },
+  { href: "/settings", label: "General", group: "Settings", icon: CogIcon },
+  { href: "/settings/logs", label: "Logs", group: "Settings", icon: "clock" as const },
+  { href: "/settings/team", label: "Team", group: "Settings", icon: UsersIcon, admin: true },
 ] as const;
 
 function navCurrent(href: string, pathname: string) {
@@ -50,7 +54,10 @@ function navCurrent(href: string, pathname: string) {
       (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
     );
   }
-  if (href === "/admin") return pathname === "/admin";
+  if (href === "/settings") return pathname === "/settings" || pathname === "/admin/rewrite";
+  if (href === "/settings/logs") return pathname === "/settings/logs" || pathname === "/audit";
+  if (href === "/settings/profile") return pathname === "/settings/profile" || pathname === "/admin/account";
+  if (href === "/settings/team") return pathname === "/settings/team" || pathname === "/admin/members";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -101,7 +108,7 @@ export function Shell({
   const [palette, setPalette] = useState(false);
   const [query, setQuery] = useState("");
   const [trees, setTrees] = useState<SpaceTree[]>([]);
-  const settings = pathname.startsWith("/admin");
+  const settings = pathname.startsWith("/settings") || pathname.startsWith("/admin") || pathname === "/audit";
 
   useEffect(() => {
     api<Me>("/v1/auth/me")
@@ -167,25 +174,31 @@ export function Shell({
   }
 
   const items = NAV.filter((item) => !("admin" in item && item.admin) || me.is_admin);
+  const settingsItems = SETTINGS_NAV.filter((item) => !("admin" in item && item.admin) || me.is_admin);
   const groups = ["Workspace", "Developer"] as const;
-  const settingGroups = ["Organization", "Personal"] as const;
+  const settingGroups = ["Account", "Settings"] as const;
+  const displayName = me.full_name?.trim() || me.userid;
 
   const nav = settings ? (
     <>
       <SideNavItem label="Back to workspace" href="/" icon="chevronLeft" />
-      {settingGroups.map((group) => (
-        <SideNavSection key={group} title={group}>
-          {SETTINGS_NAV.filter((item) => item.group === group).map((item) => (
-            <SideNavItem
-              key={item.href}
-              label={item.label}
-              href={item.href}
-              icon={item.icon}
-              isSelected={navCurrent(item.href, pathname)}
-            />
-          ))}
-        </SideNavSection>
-      ))}
+      {settingGroups.map((group) => {
+        const groupItems = settingsItems.filter((item) => item.group === group);
+        if (!groupItems.length) return null;
+        return (
+          <SideNavSection key={group} title={group}>
+            {groupItems.map((item) => (
+              <SideNavItem
+                key={item.href}
+                label={item.label}
+                href={item.href}
+                icon={item.icon}
+                isSelected={navCurrent(item.href, pathname)}
+              />
+            ))}
+          </SideNavSection>
+        );
+      })}
     </>
   ) : (
     <>
@@ -257,12 +270,47 @@ export function Shell({
               />
             }
             footer={
-              <HStack gap={2} vAlign="center">
-                <Avatar name={me.userid} size="sm" tooltip={false} />
-                <VStack gap={0}>
-                  <Text weight="medium">{me.userid}</Text>
-                  <Button label="Sign out" variant="ghost" size="sm" onClick={signOut} />
-                </VStack>
+              <HStack gap={2} vAlign="center" hAlign="between" width="100%">
+                <Link href="/settings/profile">
+                  <HStack gap={2} vAlign="center">
+                    <Avatar name={displayName} size="sm" tooltip={false} />
+                    <VStack gap={0}>
+                      <Text weight="medium">{displayName}</Text>
+                      <Text color="secondary" type="supporting">{me.email?.trim() || me.userid}</Text>
+                    </VStack>
+                  </HStack>
+                </Link>
+                <DropdownMenu
+                  placement="above"
+                  alignment="end"
+                  hasChevron={false}
+                  button={{
+                    label: "Settings",
+                    tooltip: "Settings & Profile",
+                    variant: "ghost",
+                    size: "sm",
+                    isIconOnly: true,
+                    icon: <Icon icon={CogIcon} size="sm" />,
+                  }}
+                >
+                  <DropdownMenuItem
+                    label="Profile"
+                    icon={<Icon icon={UserIcon} size="sm" />}
+                    href="/settings/profile"
+                  />
+                  <DropdownMenuItem
+                    label="Logs"
+                    icon={<Icon icon="clock" size="sm" />}
+                    href="/settings/logs"
+                  />
+                  <DropdownMenuItem
+                    label="Settings"
+                    icon={<Icon icon={CogIcon} size="sm" />}
+                    href="/settings"
+                  />
+                  <DropdownMenuDivider />
+                  <DropdownMenuItem label="Sign out" onClick={signOut} />
+                </DropdownMenu>
               </HStack>
             }
           >
@@ -299,6 +347,20 @@ export function Shell({
                 onClick={() => setPalette(false)}
               />
             ))}
+            <ListItem
+              href="/settings/logs"
+              label="Logs"
+              startContent={<Icon icon="clock" size="sm" color="secondary" />}
+              endContent={<Icon icon="chevronRight" size="sm" color="secondary" />}
+              onClick={() => setPalette(false)}
+            />
+            <ListItem
+              href="/settings"
+              label="Settings"
+              startContent={<Icon icon={CogIcon} size="sm" color="secondary" />}
+              endContent={<Icon icon="chevronRight" size="sm" color="secondary" />}
+              onClick={() => setPalette(false)}
+            />
           </List>
         </VStack>
       </Dialog>

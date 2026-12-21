@@ -23,7 +23,7 @@ pub fn router() -> Router<AppState> {
         .route("/health", get(health))
         .route("/v1/auth/login", post(login))
         .route("/v1/auth/logout", post(logout))
-        .route("/v1/auth/me", get(me))
+        .route("/v1/auth/me", get(me).patch(update_me))
         .route("/v1/search", post(search_handler))
         .route("/v1/spaces", get(list_spaces))
         .route("/v1/spaces/{id}/tree", get(space_tree))
@@ -162,10 +162,60 @@ async fn me(
     jar: CookieJar,
 ) -> AppResult<Json<Value>> {
     let (actor, _) = authenticate(&state, &headers, &jar).await?;
+    let (full_name, email, phone, job_title, location) =
+        store::get_user_profile(&state.pool, &actor).await?;
     Ok(Json(json!({
         "userid": actor.actor_name,
         "is_admin": actor.is_admin,
-        "actor_type": actor.actor_type.as_str()
+        "actor_type": actor.actor_type.as_str(),
+        "full_name": full_name,
+        "email": email,
+        "phone": phone,
+        "job_title": job_title,
+        "location": location
+    })))
+}
+
+#[derive(Deserialize)]
+struct UpdateProfileBody {
+    #[serde(default)]
+    full_name: String,
+    #[serde(default)]
+    email: String,
+    #[serde(default)]
+    phone: String,
+    #[serde(default)]
+    job_title: String,
+    #[serde(default)]
+    location: String,
+}
+
+async fn update_me(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    jar: CookieJar,
+    Json(body): Json<UpdateProfileBody>,
+) -> AppResult<Json<Value>> {
+    let (actor, _) = authenticate(&state, &headers, &jar).await?;
+    let (full_name, email, phone, job_title, location) = store::update_user_profile(
+        &state.pool,
+        &actor,
+        &body.full_name,
+        &body.email,
+        &body.phone,
+        &body.job_title,
+        &body.location,
+    )
+    .await?;
+    Ok(Json(json!({
+        "userid": actor.actor_name,
+        "is_admin": actor.is_admin,
+        "actor_type": actor.actor_type.as_str(),
+        "full_name": full_name,
+        "email": email,
+        "phone": phone,
+        "job_title": job_title,
+        "location": location
     })))
 }
 

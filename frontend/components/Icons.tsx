@@ -86,6 +86,24 @@ export function PencilIcon(props: SvgProps) {
   );
 }
 
+export function CogIcon(props: SvgProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <circle cx="8" cy="8" r="2.25" />
+      <path d="M8 2.25v1.4M8 12.35v1.4M2.25 8h1.4M12.35 8h1.4M3.93 3.93l1 1M11.07 11.07l1 1M12.07 3.93l-1 1M4.93 11.07l-1 1" />
+    </svg>
+  );
+}
+
+export function UserIcon(props: SvgProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <circle cx="8" cy="5.5" r="2.5" />
+      <path d="M3.25 13.25a4.75 4.75 0 0 1 9.5 0" />
+    </svg>
+  );
+}
+
 export function objectIconComponent(type: string) {
   switch (type) {
     case "space":

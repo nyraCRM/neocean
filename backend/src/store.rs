@@ -788,3 +788,55 @@ pub async fn soft_delete_tree(
     }
     Ok(search_ids)
 }
+
+pub type UserProfile = (String, String, String, String, String);
+
+pub async fn get_user_profile(pool: &PgPool, actor: &Actor) -> AppResult<UserProfile> {
+    if actor.actor_type != ActorType::Human {
+        return Ok((
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+        ));
+    }
+    let row: Option<UserProfile> = sqlx::query_as(
+        "SELECT full_name, email, phone, job_title, location FROM users WHERE id = $1 AND workspace_id = $2",
+    )
+    .bind(actor.actor_id)
+    .bind(actor.workspace_id)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.unwrap_or_default())
+}
+
+pub async fn update_user_profile(
+    pool: &PgPool,
+    actor: &Actor,
+    full_name: &str,
+    email: &str,
+    phone: &str,
+    job_title: &str,
+    location: &str,
+) -> AppResult<UserProfile> {
+    if actor.actor_type != ActorType::Human {
+        return Err(AppError::Forbidden);
+    }
+    let row: UserProfile = sqlx::query_as(
+        "UPDATE users
+         SET full_name = $1, email = $2, phone = $3, job_title = $4, location = $5
+         WHERE id = $6 AND workspace_id = $7
+         RETURNING full_name, email, phone, job_title, location",
+    )
+    .bind(full_name.trim())
+    .bind(email.trim())
+    .bind(phone.trim())
+    .bind(job_title.trim())
+    .bind(location.trim())
+    .bind(actor.actor_id)
+    .bind(actor.workspace_id)
+    .fetch_one(pool)
+    .await?;
+    Ok(row)
+}

@@ -30,7 +30,16 @@ export function fileUrl(id: string) {
   return `${API}/v1/files/${id}/content`;
 }
 
-export type Me = { userid: string; is_admin: boolean; actor_type: string };
+export type Me = {
+  userid: string;
+  is_admin: boolean;
+  actor_type: string;
+  full_name?: string;
+  email?: string;
+  phone?: string;
+  job_title?: string;
+  location?: string;
+};
 
 export type Space = {
   id: string;

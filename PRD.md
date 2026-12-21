@@ -2,7 +2,7 @@
 
 **Product:** Neocean  
 **Status:** Draft for v1  
-**Date:** 2026-12-20  
+**Date:** 2026-12-21  
 **Source brief:** Search-First Notion Alternative Brief (Neocean / PSRI), Supermemory space `Neocean`
 
 ## 1. Problem
@@ -37,6 +37,9 @@ Jobs:
 - Read a sourced answer to a question, and open the cited document and section.
 - Audit provenance: who or which agent wrote this, and when.
 - Correct or override agent-written content when it is wrong.
+- Undo a bad agent write by restoring a previous version.
+- Restore a deleted object from trash.
+- Mark a page, record, or file as checked.
 - Manage spaces, membership, and scoped agent keys.
 - Write content themselves when needed.
 
@@ -74,8 +77,13 @@ v1 ships one hosted workspace with:
 - Sourced answers to questions: quoted from retrieved objects, cited to the original document and, when possible, the section
 - MCP tools for read (including search), write, and delete, scoped by agent key. An admin grants each of those three actions on each key
 - Human sign-in with userid and password; passwords stored as argon2id hashes
-- Human UI for sign-in, search, browse, audit, correction, space management, key management, and rewrite-provider selection
+- Human UI for sign-in, search, browse, a sidebar page tree, trash, object history, verification, audit, correction, space management, key management, and rewrite-provider selection
+- v1 stays one workspace. The sidebar shows that workspace, then each space, then the pages and subpages a human can open
 - Activity history sufficient for a human to see what changed and which actor changed it
+- Humans can view version history and restore a previous version of a page, database schema, record, or file metadata
+- Delete moves the object and its descendants to trash. Humans can restore them. Agents cannot
+- Humans can mark a page, record, or file verified
+- Search hits and fetch responses include the verified mark
 - Single-workspace deployment from GitHub to Railway: Next.js frontend, Rust backend, Postgres, optional Redis, object storage
 - Data model prepared for later multi-tenancy (`workspace_id` / `tenant_id` on core rows)
 
@@ -96,6 +104,8 @@ v1 ships one hosted workspace with:
 ### Workspace
 
 v1 has one workspace. Every object belongs to that workspace. Core tables carry a workspace identifier so a later multi-tenant release does not require a remodel.
+
+The signed-in sidebar shows this one workspace. Under it, a human sees each space and can open the pages and subpages in that space. Multiple workspaces, and a switcher between them, are out of scope for v1.
 
 ### Spaces
 
@@ -119,7 +129,7 @@ Pages and databases share one parent tree inside a space. Nesting is recursive.
 - A parent cannot be moved under itself or under one of its descendants.
 - Opening a page shows its body, then its child pages and child tables. Opening a record shows its properties, then its child pages and child tables. Opening a table shows its rows; a row opens the record.
 - Search still returns the nested object itself. The hit and any citation include the parent path, so a human or agent can see where it sits.
-- Deleting a page, database, or record also removes its descendants from default search and browse. A deleted file still keeps the original blob.
+- Deleting a page, database, or record also removes its descendants from default search and browse. Those objects go to trash. A deleted file still keeps the original blob. Humans restore from trash; agents cannot.
 
 ### Pages
 
@@ -147,6 +157,9 @@ A file is an original blob plus extracted text.
 - Extracted text is indexed for search.
 - Files can stand alone in a space or attach to a page or record.
 - Images and PDFs are first-class. Other common document types should extract text when a reliable extractor exists; otherwise the file remains stored and searchable by filename and metadata.
+- A PDF keeps the original blob. Text is extracted and indexed. If extraction fails, the PDF stays stored and searchable by filename.
+- A CSV keeps the original blob. The CSV text is indexed as extracted text, so search can match a cell value. The file is not turned into a database in v1.
+- An image keeps the original blob. v1 does not extract text from an image. The image stays stored and searchable by filename and metadata. A human can open and view it.
 - When extraction keeps headings or page breaks, a file hit or citation names that section or page. When it does not, the citation names the file.
 
 ### Provenance
@@ -159,6 +172,36 @@ Every write records:
 - Space
 
 Humans use this during audit. Agents can read it when deciding whether to trust a result.
+
+### Version history
+
+Every create and every content update stores a snapshot.
+
+- A page snapshot is title and body. A database snapshot is title and schema. A record snapshot is title and properties. A file snapshot is filename and metadata. A metadata edit does not copy the file blob.
+- Each snapshot records actor type, actor id, and timestamp.
+- A signed-in human can open history on the object and restore one snapshot. The restore writes a new snapshot and a new provenance record. History is not rewritten.
+- History is a human UI and HTTP read. MCP fetch returns the current object only. Agent keys cannot list history or roll back a version.
+
+### Trash and restore
+
+Delete is a soft delete. The object and its descendants leave default search, browse, and agent fetch.
+
+- Humans see trash, filtered by space. Each row is the deleted root, with actor and time.
+- Restore returns the root and the descendants deleted in that same operation, then reindexes them for search. Objects deleted earlier stay deleted.
+- Restore fails if the parent is still deleted, or if the parent would cross spaces.
+- A descendant whose parent is still in trash cannot be restored on its own until the parent is restored.
+- Only a signed-in human can list trash or restore. An agent key, including one with delete, cannot.
+- v1 has no retention window and no permanent purge. Deleted file blobs stay stored.
+
+### Verification
+
+A human can mark a page, record, or file as checked.
+
+- The mark stores the human and the time: `verified`, `verified_at`, and `verified_by`.
+- A later title, body, property, or file-metadata write clears the mark. Moving the object does not.
+- Agents cannot set or clear verification.
+- Search hits and fetch responses include the mark, so an agent can decide whether to trust a result.
+- Databases are not verified in v1.
 
 ## 6. Search and retrieval
 
@@ -174,9 +217,9 @@ Search retrieval is the most important part of Neocean. Pages, databases, files,
 4. The rewrite returns compact JSON quickly. DeepInfra Qwen3.5-9B keeps thinking off. Groq GPT-OSS 20B uses `reasoning_effort: "low"` and only `message.content`.
 5. If the active rewrite provider fails, search falls back to the raw prompt against Postgres.
 6. Postgres executes the search. Keyword retrieval and vector retrieval both run in Postgres, with space, object type, and other metadata applied as filters.
-7. Fuse the streams and rank using free text and structured metadata together: space, object type, database properties, recency, and relations (see Ranking pipeline).
+7. Fuse the streams and rank using free text and structured metadata together: space, object type, database properties, recency, relations, and verification (see Ranking pipeline).
 8. Cap per-source dominance, then optionally rerank the top candidates (see Result diversity and Reranking).
-9. Return a ranked list with object type, title, snippet, space, score, section when known, parent path when nested, and identifiers needed to fetch the full object.
+9. Return a ranked list with object type, title, snippet, space, score, section when known, parent path when nested, the verified mark, and identifiers needed to fetch the full object.
 10. When the prompt asks a question and retrieval found supporting text, also return an answer. The answer quotes retrieved text. It does not paraphrase past the cited passage in v1. Each quoted span carries a citation: object type, title, id, and section heading or file page when that locator exists. A span with no citation is dropped. If nothing retrieved supports an answer, return the ranked list only.
 
 The rewrite-and-search path must feel instant for interactive human use and cheap enough for repeated agent calls. Search is the fastest way to find something; browsing the tree is secondary. Answer assembly runs after ranking, on the already-authorized hits, and must not delay the ranked list when it fails: return the list, omit the answer.
@@ -210,7 +253,7 @@ Ranking runs in one Rust function over Postgres. It is rank-based fusion, not sc
 - **Per-query normalization by `maxAttainable` over active streams only.** `active_weight` sums the weights of the streams that actually returned results. A stream that is empty (embeddings disabled, vector index cold) must not penalize a result. This is the load-bearing detail: naive RRF silently degrades when one stream is silent.
 - **Agreement bonus.** A result returned by more than one stream is boosted: `fused * (1 + 0.05 * (matched_streams - 1))`. Small on purpose; it breaks ties toward consensus without overriding a strong single-stream hit.
 - **Deterministic tie-break.** Sort by descending fused score, then ascending best individual rank, then a stable object-id ordering, so identical inputs return identical order.
-- **Metadata-aware adjustment.** Structured signals (space, object type, database properties, recency, relations) adjust the fused ordering after fusion. They do not replace the text streams; they refine them.
+- **Metadata-aware adjustment.** Structured signals (space, object type, database properties, recency, relations, verification) adjust the fused ordering after fusion. They do not replace the text streams; they refine them. A verified page, record, or file moves up. An unverified object is not penalized below its fused rank. The verification weight is configuration, stored with the other ranking settings, and decided when the eval set exists.
 - **Optional relation stream (third stream).** Expand from the top lexical and vector hits along database relations and page links. This stream runs under a hard time budget (default 500 ms, env-tunable) with cancellation, and is skipped entirely when the budget is exhausted, returning lexical and vector results instead. In v1 this stream is optional and off by default; enable it only when the eval set shows it lifts ranking. It reuses existing relation edges; it does not add a separate graph store.
 
 ### Result diversity
@@ -265,7 +308,9 @@ Redis is optional. When enabled, it caches hot retrieval artifacts such as rewri
 
 - Agent search is limited to the key’s allowed spaces.
 - Human search covers the whole workspace, with optional space filters.
-- Deleted objects do not appear in default results.
+- Deleted objects do not appear in default results. Humans looking at trash are not running default search.
+- Each hit includes `verified`, `verified_at`, and `verified_by` when the object is a page, record, or file.
+- Authorization still happens inside the ranking query. Verification does not widen who can see a hit.
 - File hits include extracted-text snippets when extraction succeeded.
 - Each hit includes the section heading or file page when that locator can be recovered from the matched span.
 - Each nested hit includes its parent path.
@@ -296,8 +341,8 @@ MCP offers three services. An admin grants each service on each key.
 
 | Tool | Purpose |
 | --- | --- |
-| `search` | Natural-language ranked retrieval across allowed spaces. When the prompt is a question, the same call returns a sourced answer with citations to object and section |
-| `get_page` | Fetch a page by id, including child pages and child tables. Heading anchors let a search citation open the page at a section |
+| `search` | Natural-language ranked retrieval across allowed spaces. When the prompt is a question, the same call returns a sourced answer with citations to object and section. Hits include the verified mark |
+| `get_page` | Fetch a page by id, including child pages and child tables. Heading anchors let a search citation open the page at a section. The response includes the verified mark |
 | `create_page` | Create a page in an allowed space. Parent may be the space root, a page, or a record |
 | `update_page` | Update title, body, parent, or links |
 | `delete_page` | Delete a page and its descendants. They leave default search and browse |
@@ -307,15 +352,15 @@ MCP offers three services. An admin grants each service on each key.
 | `update_database` | Update title, schema, or parent |
 | `delete_database` | Delete a table, its records, and their descendants. They leave default search and browse |
 | `query_records` | Filter or search records in a database |
-| `get_record` | Fetch a record, its properties, and its child pages and tables |
+| `get_record` | Fetch a record, its properties, and its child pages and tables. The response includes the verified mark |
 | `create_record` | Create a record |
 | `update_record` | Update record properties |
 | `delete_record` | Delete a record and its descendants. They leave default search and browse |
 | `upload_file` | Store a file and attach it when requested |
-| `get_file` | Fetch file metadata and extracted text |
+| `get_file` | Fetch file metadata and extracted text. The response includes the verified mark |
 | `delete_file` | Delete a file. It leaves default search and browse. The original blob stays stored |
 
-The HTTP API exposes the same operations for non-MCP clients.
+The HTTP API exposes the same operations for non-MCP clients. Version history, trash listing, restore, rollback, and verification are human session operations on that API. They are not MCP tools in v1. An agent cannot read a trashed object.
 
 ### Write semantics
 
@@ -323,7 +368,8 @@ The HTTP API exposes the same operations for non-MCP clients.
 - Humans can later edit or delete the result in the UI.
 - There is no approval workflow in v1.
 - Failed authorization does not leak object titles or snippets from disallowed spaces.
-- A deleted object does not appear in default search or browse. Delete is the v1 removal path for agents and humans.
+- A deleted object does not appear in default search or browse. Delete is the v1 removal path for agents and humans. The object goes to trash. Only a human can restore it.
+- Restore, rollback, history, and verification are human-only. An agent key cannot perform them, including a key granted delete.
 
 ### Key grants
 
@@ -340,11 +386,13 @@ The UI is intentionally thin.
 
 Required surfaces:
 
-- **Search:** the home view. Natural-language prompt, a sourced answer when the prompt is a question, ranked results from the Rust retrieval path, filters for space and object type. Each answer citation opens the original object, and the section when one is cited.
-- **Browse:** space list and one mixed tree of pages and tables, including tables inside pages and pages under rows. Files stay a separate list. A table opens as records; a row opens the record.
-- **Object view:** read a page, record, table, or file, including extracted text, provenance, and nested children.
+- **Search:** the home view. Natural-language prompt, a sourced answer when the prompt is a question, ranked results from the Rust retrieval path, filters for space and object type. Each result shows the verified mark when the object is checked. Each answer citation opens the original object, and the section when one is cited.
+- **Sidebar:** the one workspace, then each space, then that space’s pages and subpages. A human clicks a page to open it. Tables stay in the mixed tree. Files stay a separate list. Collapsing the sidebar hides the tree; it does not remove the pages.
+- **Browse:** space list and one mixed tree of pages and tables, including tables inside pages and pages under rows. Files stay a separate list. A table opens as records; a row opens the record. A human who is not sure where to start can open a space, see the page tree, and create a page, table, or file there.
+- **Object view:** read a page, record, table, or file, including extracted text, provenance, nested children, version history, restore of a previous version, and verify or clear on a page, record, or file.
 - **Correct:** edit page markdown, record fields, and file metadata; delete objects.
-- **Audit:** recent changes with actor and timestamp.
+- **Trash:** list deleted roots, filtered by space, and restore them. Restore brings back the descendants deleted with that root.
+- **Audit:** recent changes with actor and timestamp. Rows include restored, rolled back, verified, and unverified, as well as created, updated, and deleted.
 - **Admin:** manage spaces, human members, and agent keys, including which spaces a key can access and whether that key may read, write, and delete. Admins can also toggle the active rewrite model between DeepInfra `Qwen/Qwen3.5-9B` and Groq `openai/gpt-oss-20b`.
 
 Humans can create content in the UI. The UI should not grow into a Notion-class editor in v1.
@@ -354,7 +402,7 @@ Humans can create content in the UI. The UI should not grow into a Notion-class 
 ### Humans
 
 - Authenticated human users belong to the single workspace.
-- All workspace humans can read, write, and delete in every space in v1.
+- All workspace humans can read, write, and delete in every space in v1. Humans can also view history, roll back a version, list trash, restore, and verify.
 - A human signs in with a userid and a password. There is no magic link, Google login, or public signup in v1.
 - An admin creates the human account and sets the userid and initial password. An admin can later set a new password on that account.
 - The password is hashed with argon2id before it is stored. The backend never stores, logs, or returns the plaintext password. Login sends the password to the Rust backend over TLS; the frontend never hashes or stores it.
@@ -381,7 +429,7 @@ v1 is a hosted cloud system with a clear split: Next.js for the human UI, Rust f
 
 - **Frontend:** Next.js. Search is the home view. The frontend talks to the Rust backend; it does not query Postgres directly.
 - **Backend:** Rust. Owns the HTTP API, MCP server, auth checks, query rewrite, hybrid search, ranking, writes, and file extraction jobs.
-- **Source of truth and search:** Postgres, tuned for fast reads and hybrid retrieval. Keyword indexes and vector embeddings live here with pages, databases, records, relations, spaces, users, keys, and activity.
+- **Source of truth and search:** Postgres, tuned for fast reads and hybrid retrieval. Keyword indexes and vector embeddings live here with pages, databases, records, relations, spaces, users, keys, activity, version snapshots, and verification marks.
 - **Cache:** optional Redis for rewritten queries and hot ranked results. Postgres remains authoritative.
 - **Files:** object storage for original uploads. Extracted text is written back to Postgres for indexing.
 - **Prompt to search query:** one Rust rewrite interface with an admin toggle between DeepInfra `Qwen/Qwen3.5-9B` (default) and Groq `openai/gpt-oss-20b`. DeepInfra thinking stays off. Groq uses `reasoning_effort: "low"` and only `message.content`. Provider failure falls back to the raw prompt. Rewrite-model changes stay behind the same rewrite contract and do not change schema.
@@ -416,7 +464,9 @@ v1 is successful if agents can use Neocean as their knowledge system and humans 
 | Time to first useful result | Rewrite plus Postgres retrieval returns a usable ranked list quickly enough for interactive agent and human use, with Redis optional for repeat queries |
 | Agent task completion | An agent with a scoped key can search, read, write, delete, and attach files through MCP without the UI, when those grants are on the key |
 | Human correction rate | Humans can find and fix bad agent writes; correction volume is visible so quality can be judged |
-| Authorization correctness | Agent keys never retrieve or mutate objects outside allowed spaces, and never perform read, write, or delete unless that grant is on the key |
+| Undo and restore | A human can restore a deleted object and roll back a bad write |
+| Verification ranking | On the eval set, once it exists, a verified object ranks above an otherwise equal unverified object |
+| Authorization correctness | Agent keys never retrieve or mutate objects outside allowed spaces, and never perform read, write, or delete unless that grant is on the key. Agent keys cannot restore, roll back, or verify |
 | Auditability | A human can see who wrote or changed an object and when |
 
 Exact numeric thresholds should be set once a retrieval eval set exists. The product requirement is that ranking quality is measurable, not assumed. Recall@k, nDCG@10, and the rerank-lift delta are the three numbers that decide whether the default weights and the rerank flag are correct.
@@ -460,3 +510,7 @@ Neocean v1 is ready when all of the following are true:
 - The Next.js UI and MCP clients both reach search through the Rust backend.
 - Pages, databases, files, and search all work in the single hosted workspace.
 - A table can be nested inside a page, and a page can be nested under a row. Further nesting of pages and tables works in the same space. Search finds the nested object and shows its parent path.
+- A human can open history on a page an agent changed, restore the previous body, and see that restore in audit.
+- A human can delete a page, find it in trash, restore it, and find it again in search with its descendants.
+- An agent key, including one with delete, cannot restore, roll back, or verify.
+- A human can verify a page. Search returns the verified mark. A later agent edit clears it.

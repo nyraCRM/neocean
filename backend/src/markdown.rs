@@ -12,8 +12,23 @@ pub fn headings(body: &str) -> Vec<Heading> {
     let mut out = Vec::new();
     let mut offset = 0;
     let mut used: Vec<String> = Vec::new();
+    let mut fence: Option<String> = None;
     for line in body.split_inclusive('\n') {
         let trimmed = line.trim_end_matches(['\n', '\r']);
+        // ponytail: a '#' inside a fenced code block is code, not a section boundary.
+        // Toggling on the fence marker keeps citations from anchoring to a `#` in a snippet.
+        if let Some(marker) = &fence {
+            if trimmed.trim_start().starts_with(marker.as_str()) {
+                fence = None;
+            }
+            offset += line.len();
+            continue;
+        }
+        if let Some(marker) = fence_marker(trimmed) {
+            fence = Some(marker.to_string());
+            offset += line.len();
+            continue;
+        }
         if let Some(heading) = parse_heading(trimmed) {
             let mut anchor = slug(&heading.1);
             let base = anchor.clone();
@@ -37,6 +52,14 @@ pub fn headings(body: &str) -> Vec<Heading> {
 
 pub fn heading_above(body: &str, offset: usize) -> Option<Heading> {
     headings(body).into_iter().rfind(|h| h.offset <= offset)
+}
+
+/// A fence opener is three or more backticks or tildes, optionally indented.
+fn fence_marker(line: &str) -> Option<&str> {
+    let trimmed = line.trim_start();
+    ["```", "~~~"]
+        .into_iter()
+        .find(|marker| trimmed.starts_with(marker))
 }
 
 pub fn slug(text: &str) -> String {
@@ -79,5 +102,23 @@ mod tests {
         let heading = heading_above(body, offset).unwrap();
         assert_eq!(heading.text, "Fusion");
         assert_eq!(heading.anchor, "fusion");
+    }
+
+    #[test]
+    fn a_hash_inside_a_fence_is_not_a_heading() {
+        let body = "# Setup\nRun this:\n```sh\n# not a heading\n```\n## Real\nbody\n";
+        let found = headings(body);
+        let texts: Vec<&str> = found.iter().map(|h| h.text.as_str()).collect();
+        assert_eq!(texts, vec!["Setup", "Real"]);
+        // The span after the fence still cites the section that truly contains it.
+        let offset = body.find("body").unwrap();
+        assert_eq!(heading_above(body, offset).unwrap().text, "Real");
+    }
+
+    #[test]
+    fn tilde_fences_are_honored_too() {
+        let body = "~~~\n# hidden\n~~~\n# Shown\n";
+        let texts: Vec<String> = headings(body).into_iter().map(|h| h.text).collect();
+        assert_eq!(texts, vec!["Shown"]);
     }
 }

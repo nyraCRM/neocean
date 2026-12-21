@@ -7,12 +7,14 @@ import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Link } from "@astryxdesign/core/Link";
+import { List, ListItem } from "@astryxdesign/core/List";
 import {
   SideNav,
   SideNavHeading,
   SideNavItem,
   SideNavSection,
 } from "@astryxdesign/core/SideNav";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { TreeList, type TreeListItemData } from "@astryxdesign/core/TreeList";
@@ -20,6 +22,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState, useSyncExternalStore } from "react";
+import { FolderIcon, KeyIcon, ObjectIcon, UsersIcon } from "@/components/Icons";
 import { api, Me, objectHref, Space } from "@/lib/api";
 
 type TreeNode = { object_type: string; id: string; title: string; children: TreeNode[] };
@@ -27,15 +30,15 @@ type SpaceTree = { space: Space; tree: TreeNode[] };
 
 const NAV = [
   { href: "/", label: "Search", group: "Workspace", icon: "search" as const },
-  { href: "/browse", label: "Browse", group: "Workspace", icon: "viewColumns" as const },
+  { href: "/browse", label: "Browse", group: "Workspace", icon: FolderIcon },
   { href: "/audit", label: "Audit", group: "Workspace", icon: "clock" as const },
-  { href: "/keys", label: "API Keys", group: "Developer", icon: "copy" as const, admin: true },
+  { href: "/keys", label: "API Keys", group: "Developer", icon: KeyIcon, admin: true },
   { href: "/admin", label: "Settings", group: "Developer", icon: "wrench" as const, admin: true },
 ] as const;
 
 const SETTINGS_NAV = [
-  { href: "/admin", label: "Spaces", group: "Organization", icon: "viewColumns" as const },
-  { href: "/admin/members", label: "Team", group: "Organization", icon: "menu" as const },
+  { href: "/admin", label: "Spaces", group: "Organization", icon: FolderIcon },
+  { href: "/admin/members", label: "Team", group: "Organization", icon: UsersIcon },
   { href: "/admin/rewrite", label: "Rewrite", group: "Organization", icon: "search" as const },
   { href: "/admin/account", label: "Account", group: "Personal", icon: "wrench" as const },
 ] as const;
@@ -74,8 +77,9 @@ function toTreeItems(nodes: TreeNode[], pathname: string): TreeListItemData[] {
     const href = objectHref(node.object_type, node.id);
     return {
       id: node.id,
-      label: node.object_type === "database" ? `Table · ${node.title}` : node.title,
+      label: node.title,
       href,
+      startContent: <ObjectIcon type={node.object_type} size="sm" color="secondary" />,
       isSelected: pathname === href || pathname.startsWith(`${href}/`),
       children: node.children.length ? toTreeItems(node.children, pathname) : undefined,
     };
@@ -125,56 +129,6 @@ export function Shell({
   }, [me, settings, pathname]);
 
   useEffect(() => {
-    if (!me) return;
-    const timer = window.setTimeout(() => {
-      const box = (el: Element | null) => {
-        if (!el) return null;
-        const r = el.getBoundingClientRect();
-        return { left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), top: Math.round(r.top), bottom: Math.round(r.bottom) };
-      };
-      const nav = document.querySelector("nav");
-      const content = document.getElementById("content");
-      const h1 = document.querySelector("h1");
-      const table = document.querySelector("table");
-      const form = document.querySelector("#content form");
-      const searchInput = document.querySelector("#search-form input");
-      const searchBtn = [...document.querySelectorAll("button")].find((b) => (b.textContent || "").includes("Search the workspace")) || null;
-      const footer = nav?.querySelector("button[aria-label='Collapse sidebar'], button[aria-label='Expand sidebar']")?.parentElement || null;
-      const wrap = table?.closest("[data-container-corner]") || table?.parentElement || null;
-      const wrapStyle = wrap ? getComputedStyle(wrap) : null;
-      const saveBtn = [...document.querySelectorAll("button")].find((b) => (b.textContent || "").includes("Save name")) || null;
-      // #region agent log
-      fetch("http://127.0.0.1:7336/ingest/a0899fb4-fa5b-4850-b6ea-e47f782d8441",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"a9e918"},body:JSON.stringify({sessionId:"a9e918",runId:"post-fix",hypothesisId:"A-F",location:"Shell.tsx:layout",message:"layout boxes",data:{path:location.pathname,vw:window.innerWidth,vh:window.innerHeight,nav:box(nav),content:box(content),h1:box(h1),table:box(table),form:box(form),searchInput:box(searchInput),searchBtn:box(searchBtn),footer:box(footer),wrap:box(wrap),wrapMargin: wrapStyle ? {left: wrapStyle.marginLeft, right: wrapStyle.marginRight} : null,saveBtn:box(saveBtn),shellTitle:(content?.firstElementChild?.textContent||"").trim(),h1Text:(h1?.textContent||"").trim(),tableVsTitle: h1 && table ? Math.round(h1.getBoundingClientRect().left - table.getBoundingClientRect().left) : null,tableRightGap: table ? Math.round(window.innerWidth - table.getBoundingClientRect().right) : null,contentRightGap: content ? Math.round(window.innerWidth - content.getBoundingClientRect().right) : null,searchStacked: searchInput && searchBtn ? searchBtn.getBoundingClientRect().top > searchInput.getBoundingClientRect().bottom - 1 : null,searchFieldWidth: searchInput ? Math.round((searchInput.closest(".astryx-field") || searchInput).getBoundingClientRect().width) : null,tableOverflow: table ? Math.round(table.getBoundingClientRect().right - window.innerWidth) : null},timestamp:Date.now()})}).catch(()=>{});
-      // #endregion
-      // #region agent log
-      const actionLabels = [...document.querySelectorAll("table button span[dir='ltr']")].map((el) => ({ text: (el.textContent || "").trim(), clientWidth: el.clientWidth, scrollWidth: el.scrollWidth, clipped: el.scrollWidth > el.clientWidth + 1 }));
-      fetch("http://127.0.0.1:7336/ingest/a0899fb4-fa5b-4850-b6ea-e47f782d8441",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"a9e918"},body:JSON.stringify({sessionId:"a9e918",runId:"post-fix",hypothesisId:"J",location:"Shell.tsx:actionLabels",message:"table action label clip",data:{path:location.pathname,wrapWidth: wrap ? Math.round(wrap.getBoundingClientRect().width) : null,contentWidth: content ? Math.round(content.getBoundingClientRect().width) : null,actionLabels},timestamp:Date.now()})}).catch(()=>{});
-      // #endregion
-      // #region agent log
-      const textBox = (el: Element | null) => {
-        if (!el) return null;
-        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-        let node: Node | null;
-        while ((node = walker.nextNode())) {
-          if ((node.textContent || "").trim()) {
-            const range = document.createRange();
-            range.selectNodeContents(node);
-            const r = range.getBoundingClientRect();
-            return { text: (node.textContent || "").trim().slice(0, 40), left: Math.round(r.left), right: Math.round(r.right) };
-          }
-        }
-        return null;
-      };
-      const firstHeader = document.querySelector("table th");
-      const firstCell = document.querySelector("table tbody td");
-      const lastAction = document.querySelector("table tbody tr td:last-child button, table tbody tr td:last-child input");
-      fetch("http://127.0.0.1:7336/ingest/a0899fb4-fa5b-4850-b6ea-e47f782d8441",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"a9e918"},body:JSON.stringify({sessionId:"a9e918",runId:"post-fix",hypothesisId:"K",location:"Shell.tsx:textAlign",message:"heading vs table text",data:{path:location.pathname,h1Text:textBox(h1),firstHeaderText:textBox(firstHeader),firstCellText:textBox(firstCell),h1VsHeader: h1 && firstHeader && textBox(h1) && textBox(firstHeader) ? textBox(firstHeader)!.left - textBox(h1)!.left : null,lastActionRight: lastAction ? Math.round(lastAction.getBoundingClientRect().right) : null,contentRight: content ? Math.round(content.getBoundingClientRect().right) : null},timestamp:Date.now()})}).catch(()=>{});
-      // #endregion
-    }, 500);
-    return () => window.clearTimeout(timer);
-  }, [me, pathname]);
-
-  useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -203,9 +157,11 @@ export function Shell({
 
   if (!me) {
     return (
-      <VStack padding={6} gap={3}>
+      <VStack padding={6} gap={4}>
         <Link className="skip" href="#content">Skip to content</Link>
-        <Text color="secondary" as="p">Loading</Text>
+        <Skeleton width={160} height={24} />
+        <Skeleton width="100%" height={40} />
+        <Skeleton width="100%" height={180} />
       </VStack>
     );
   }
@@ -216,7 +172,7 @@ export function Shell({
 
   const nav = settings ? (
     <>
-      <SideNavItem label="Settings" href="/" icon="chevronLeft" />
+      <SideNavItem label="Back to workspace" href="/" icon="chevronLeft" />
       {settingGroups.map((group) => (
         <SideNavSection key={group} title={group}>
           {SETTINGS_NAV.filter((item) => item.group === group).map((item) => (
@@ -250,17 +206,18 @@ export function Shell({
           </SideNavSection>
         );
       })}
-      <SideNavSection title="Neocean">
+      <SideNavSection title="Spaces">
         {trees.map(({ space, tree }) => (
           <SideNavItem
             key={space.id}
             label={space.name || "Untitled space"}
             href={`/browse/${space.id}`}
+            icon={FolderIcon}
             isSelected={pathname === `/browse/${space.id}`}
             collapsible={tree.length ? { defaultIsCollapsed: false } : false}
           >
             {tree.length ? (
-              <TreeList items={toTreeItems(tree, pathname)} density="compact" variant="noGuides" />
+              <TreeList items={toTreeItems(tree, pathname)} density="compact" variant="noGuides" aria-label={space.name || "Space"} />
             ) : (
               <Text color="secondary" type="supporting">No pages in this space.</Text>
             )}
@@ -331,11 +288,18 @@ export function Shell({
               hasAutoFocus
             />
           </form>
-          {items.map((item) => (
-            <Link key={item.href} href={item.href} onClick={() => setPalette(false)}>
-              {item.label}
-            </Link>
-          ))}
+          <List hasDividers>
+            {items.map((item) => (
+              <ListItem
+                key={item.href}
+                href={item.href}
+                label={item.label}
+                startContent={<Icon icon={item.icon} size="sm" color="secondary" />}
+                endContent={<Icon icon="chevronRight" size="sm" color="secondary" />}
+                onClick={() => setPalette(false)}
+              />
+            ))}
+          </List>
         </VStack>
       </Dialog>
     </>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -16,6 +17,7 @@ export default function SignInPage() {
   const router = useRouter();
   const [userid, setUserid] = useState("");
   const [password, setPassword] = useState("");
+  const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [useridError, setUseridError] = useState("");
   const [passwordError, setPasswordError] = useState("");
@@ -33,6 +35,7 @@ export default function SignInPage() {
       setPasswordError("Enter a password.");
       return;
     }
+    setPending(true);
     try {
       await api("/v1/auth/login", {
         method: "POST",
@@ -42,6 +45,7 @@ export default function SignInPage() {
     } catch (err) {
       setPassword("");
       setError(err instanceof ApiError ? err.message : "User id or password is incorrect.");
+      setPending(false);
     }
   }
 
@@ -51,10 +55,13 @@ export default function SignInPage() {
       <VStack as="form" gap={4} maxWidth={360} width="100%" onSubmit={onSubmit}>
         <HStack gap={2} vAlign="center">
           <Image src="/logo.png" alt="" width={28} height={28} />
-          <Text>Neocean</Text>
+          <Text weight="semibold" type="large">Neocean</Text>
         </HStack>
-        <Heading level={1}>Sign in</Heading>
-        <Text color="secondary" as="p">Sign in to this workspace.</Text>
+        <VStack gap={1}>
+          <Heading level={1}>Sign in</Heading>
+          <Text color="secondary" as="p">Sign in to this workspace.</Text>
+        </VStack>
+        {error ? <Banner status="error" title={error} collapsible={false} /> : null}
         <TextInput
           label="User id"
           htmlName="userid"
@@ -73,8 +80,7 @@ export default function SignInPage() {
           onChange={setPassword}
           status={passwordError ? { type: "error", message: passwordError } : undefined}
         />
-        <Button label="Sign in" variant="primary" type="submit" />
-        {error ? <Text as="p">{error}</Text> : null}
+        <Button label="Sign in" variant="primary" type="submit" isLoading={pending} />
       </VStack>
     </VStack>
   );

@@ -169,7 +169,7 @@ export default function KeysPage() {
           {
             key: "id",
             header: "",
-            width: pixel(140),
+            width: pixel(160),
             renderCell: (key) => !key.revoked_at ? (
               <Button
                 label={revokeId === key.id ? "Confirm revoke" : "Revoke key"}

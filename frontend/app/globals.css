@@ -22,4 +22,6 @@ body {
 
 #content [data-container-corner] {
   margin-inline: 0;
+  width: 100%;
+  max-width: 100%;
 }

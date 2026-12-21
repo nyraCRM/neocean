@@ -87,14 +87,17 @@ function SearchView({ initial }: { initial: string }) {
       </VStack>
       <VStack as="form" id="search-form" gap={3} onSubmit={onSubmit}>
         <HStack gap={3} vAlign="end" width="100%">
-          <TextInput
-            label="Search"
-            type="search"
-            htmlName="q"
-            hasAutoFocus
-            value={prompt}
-            onChange={setPrompt}
-          />
+          <VStack width="100%" style={{ flex: 1, minWidth: 0 }}>
+            <TextInput
+              label="Search"
+              type="search"
+              htmlName="q"
+              hasAutoFocus
+              value={prompt}
+              onChange={setPrompt}
+              width="100%"
+            />
+          </VStack>
           <Button label="Search the workspace" variant="primary" type="submit" />
         </HStack>
       </VStack>

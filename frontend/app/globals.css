@@ -29,3 +29,11 @@ body {
 #content .astryx-button {
   flex-shrink: 0;
 }
+
+#content table :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+
+#content table :is(th, td):last-child {
+  padding-inline-end: 0;
+}

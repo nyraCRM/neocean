@@ -150,6 +150,26 @@ export function Shell({
       const actionLabels = [...document.querySelectorAll("table button span[dir='ltr']")].map((el) => ({ text: (el.textContent || "").trim(), clientWidth: el.clientWidth, scrollWidth: el.scrollWidth, clipped: el.scrollWidth > el.clientWidth + 1 }));
       fetch("http://127.0.0.1:7336/ingest/a0899fb4-fa5b-4850-b6ea-e47f782d8441",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"a9e918"},body:JSON.stringify({sessionId:"a9e918",runId:"post-fix",hypothesisId:"J",location:"Shell.tsx:actionLabels",message:"table action label clip",data:{path:location.pathname,wrapWidth: wrap ? Math.round(wrap.getBoundingClientRect().width) : null,contentWidth: content ? Math.round(content.getBoundingClientRect().width) : null,actionLabels},timestamp:Date.now()})}).catch(()=>{});
       // #endregion
+      // #region agent log
+      const textBox = (el: Element | null) => {
+        if (!el) return null;
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let node: Node | null;
+        while ((node = walker.nextNode())) {
+          if ((node.textContent || "").trim()) {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const r = range.getBoundingClientRect();
+            return { text: (node.textContent || "").trim().slice(0, 40), left: Math.round(r.left), right: Math.round(r.right) };
+          }
+        }
+        return null;
+      };
+      const firstHeader = document.querySelector("table th");
+      const firstCell = document.querySelector("table tbody td");
+      const lastAction = document.querySelector("table tbody tr td:last-child button, table tbody tr td:last-child input");
+      fetch("http://127.0.0.1:7336/ingest/a0899fb4-fa5b-4850-b6ea-e47f782d8441",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"a9e918"},body:JSON.stringify({sessionId:"a9e918",runId:"post-fix",hypothesisId:"K",location:"Shell.tsx:textAlign",message:"heading vs table text",data:{path:location.pathname,h1Text:textBox(h1),firstHeaderText:textBox(firstHeader),firstCellText:textBox(firstCell),h1VsHeader: h1 && firstHeader && textBox(h1) && textBox(firstHeader) ? textBox(firstHeader)!.left - textBox(h1)!.left : null,lastActionRight: lastAction ? Math.round(lastAction.getBoundingClientRect().right) : null,contentRight: content ? Math.round(content.getBoundingClientRect().right) : null},timestamp:Date.now()})}).catch(()=>{});
+      // #endregion
     }, 500);
     return () => window.clearTimeout(timer);
   }, [me, pathname]);

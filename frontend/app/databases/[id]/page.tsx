@@ -9,7 +9,6 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
-import { Link } from "@astryxdesign/core/Link";
 import { NumberInput } from "@astryxdesign/core/NumberInput";
 import { Selector } from "@astryxdesign/core/Selector";
 import { pixel, proportional, Table } from "@astryxdesign/core/Table";
@@ -17,8 +16,8 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useParams, useRouter } from "next/navigation";
-import { FormEvent, KeyboardEvent, useEffect, useMemo, useState } from "react";
-import { CogIcon, PencilIcon, PlusIcon, RecordIcon, TableIcon } from "@/components/Icons";
+import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { CogIcon, PlusIcon, RecordIcon, TableIcon } from "@/components/Icons";
 import { ContentSkeleton, DeleteControl, ObjectBreadcrumbs, Provenance } from "@/components/ObjectChrome";
 import { Shell } from "@/components/Shell";
 import { SpaceDatabaseOption, TableConfiguratorDialog } from "@/components/TableConfiguratorDialog";
@@ -131,7 +130,7 @@ export default function DatabasePage() {
     if (!db) return;
     setCellError("");
     const previous = db;
-    // Optimistically update the row so inline edits feel instant.
+    // Optimistically update the row so in-cell edits feel instant.
     setDb({
       ...db,
       records: (db.records ?? []).map((rec) => {
@@ -291,7 +290,7 @@ export default function DatabasePage() {
                 renderCell: (row: Record<string, unknown>) => {
                   const rec = row.__record as TableRecord;
                   return (
-                    <EditableCell
+                    <InCellEditor
                       prop={prop}
                       isPrimary={colIndex === 0}
                       record={rec}
@@ -364,7 +363,7 @@ export default function DatabasePage() {
   );
 }
 
-function EditableCell({
+function InCellEditor({
   prop,
   isPrimary,
   record,
@@ -381,24 +380,76 @@ function EditableCell({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [numDraft, setNumDraft] = useState<number | null>(null);
+  const cancelledRef = useRef(false);
 
   function startEdit() {
+    cancelledRef.current = false;
     if (prop.type === "number") {
-      setNumDraft(typeof raw === "number" ? raw : raw === null || raw === undefined || raw === "" ? null : Number(raw));
+      setNumDraft(
+        typeof raw === "number"
+          ? raw
+          : raw === null || raw === undefined || raw === ""
+            ? null
+            : Number(raw),
+      );
     } else {
       setDraft(raw === null || raw === undefined ? "" : String(raw));
     }
     setEditing(true);
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+  function commitText() {
+    if (cancelledRef.current) {
+      cancelledRef.current = false;
+      return;
+    }
+    setEditing(false);
+    const trimmed = draft.trim();
+    const prev = raw === null || raw === undefined ? "" : String(raw);
+    if (isPrimary && !trimmed) return;
+    if (trimmed === prev) return;
+    void onCommit(trimmed || null);
+  }
+
+  function commitNumber() {
+    if (cancelledRef.current) {
+      cancelledRef.current = false;
+      return;
+    }
+    setEditing(false);
+    const prev =
+      typeof raw === "number"
+        ? raw
+        : raw === null || raw === undefined || raw === ""
+          ? null
+          : Number(raw);
+    if (numDraft === prev) return;
+    void onCommit(numDraft);
+  }
+
+  function onTextKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Escape") {
       event.preventDefault();
+      cancelledRef.current = true;
       setEditing(false);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      commitText();
     }
   }
 
-  // Checkbox: direct 1-click toggle without edit mode.
+  function onNumberKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      cancelledRef.current = true;
+      setEditing(false);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      commitNumber();
+    }
+  }
+
+  // Checkbox: direct 1-click toggle right in the cell.
   if (prop.type === "checkbox") {
     return (
       <CheckboxInput
@@ -412,44 +463,42 @@ function EditableCell({
     );
   }
 
-  // Select: click badge to pick option immediately.
+  // Select: click cell directly to pick option; commits immediately on selection.
   if (prop.type === "select") {
     if (editing) {
       return (
-        <HStack gap={1} vAlign="center">
-          <Selector
-            label={prop.name}
-            isLabelHidden
-            value={String(raw ?? "")}
-            onChange={(next) => {
-              setEditing(false);
+        <Selector
+          label={prop.name}
+          isLabelHidden
+          value={String(raw ?? "")}
+          onChange={(next) => {
+            setEditing(false);
+            if ((next || null) !== (raw ?? null)) {
               void onCommit(next || null);
-            }}
-            options={[
-              { value: "", label: "None" },
-              ...(prop.options ?? []).map((o) => ({ value: o, label: o })),
-            ]}
-          />
-          <Button label="Cancel" variant="ghost" size="sm" isIconOnly icon={<Icon icon="close" size="sm" />} onClick={() => setEditing(false)} />
-        </HStack>
+            }
+          }}
+          options={[
+            { value: "", label: "Empty" },
+            ...(prop.options ?? []).map((o) => ({ value: o, label: o })),
+          ]}
+        />
       );
     }
     return (
-      <HStack gap={1} vAlign="center">
+      <Button
+        className="cell-trigger"
+        variant="ghost"
+        size="sm"
+        width="100%"
+        label={`Edit ${prop.name}`}
+        onClick={startEdit}
+      >
         {raw ? <Badge label={String(raw)} variant="neutral" /> : <Text color="secondary">—</Text>}
-        <Button
-          label={`Edit ${prop.name}`}
-          variant="ghost"
-          size="sm"
-          isIconOnly
-          icon={<Icon icon={PencilIcon} size="xsm" color="secondary" />}
-          onClick={() => setEditing(true)}
-        />
-      </HStack>
+      </Button>
     );
   }
 
-  // Multi-select: click to toggle multiple option checkboxes inline.
+  // Multi-select: click cell directly to toggle options inline.
   if (prop.type === "multi_select") {
     const selected = Array.isArray(raw) ? raw.map(String) : [];
     if (editing) {
@@ -471,188 +520,202 @@ function EditableCell({
       );
     }
     return (
-      <HStack gap={1} vAlign="center" wrap="wrap">
-        {selected.length > 0 ? (
-          selected.map((opt) => <Badge key={opt} label={opt} variant="neutral" />)
-        ) : (
-          <Text color="secondary">—</Text>
-        )}
-        <Button
-          label={`Edit ${prop.name}`}
-          variant="ghost"
-          size="sm"
-          isIconOnly
-          icon={<Icon icon={PencilIcon} size="xsm" color="secondary" />}
-          onClick={() => setEditing(true)}
-        />
-      </HStack>
+      <Button
+        className="cell-trigger"
+        variant="ghost"
+        size="sm"
+        width="100%"
+        label={`Edit ${prop.name}`}
+        onClick={startEdit}
+      >
+        <HStack gap={1} vAlign="center" wrap="wrap">
+          {selected.length > 0 ? (
+            selected.map((opt) => <Badge key={opt} label={opt} variant="neutral" />)
+          ) : (
+            <Text color="secondary">—</Text>
+          )}
+        </HStack>
+      </Button>
     );
   }
 
-  // Relation: show linked record title or pick from target table.
+  // Relation: click cell directly to pick related record; open button jumps to it.
   if (prop.type === "relation") {
     const currentId = typeof raw === "string" ? raw : Array.isArray(raw) && raw[0] ? String(raw[0]) : "";
     const matched = relationOptions.find((opt) => opt.id === currentId);
     if (editing) {
       return (
-        <HStack gap={1} vAlign="center">
-          <Selector
-            label={prop.name}
-            isLabelHidden
-            value={currentId}
-            onChange={(next) => {
-              setEditing(false);
+        <Selector
+          label={prop.name}
+          isLabelHidden
+          value={currentId}
+          onChange={(next) => {
+            setEditing(false);
+            if ((next || null) !== (currentId || null)) {
               void onCommit(next || null);
-            }}
-            options={[
-              { value: "", label: "None" },
-              ...relationOptions.map((o) => ({ value: o.id, label: o.title })),
-            ]}
-          />
-          <Button label="Cancel" variant="ghost" size="sm" isIconOnly icon={<Icon icon="close" size="sm" />} onClick={() => setEditing(false)} />
-        </HStack>
+            }
+          }}
+          options={[
+            { value: "", label: "None" },
+            ...relationOptions.map((o) => ({ value: o.id, label: o.title })),
+          ]}
+        />
       );
     }
     return (
-      <HStack gap={1} vAlign="center">
-        {matched ? (
-          <Link href={`/records/${matched.id}`}>{matched.title}</Link>
-        ) : currentId ? (
-          <Text type="code" color="secondary">{currentId.slice(0, 8)}</Text>
-        ) : (
-          <Text color="secondary">—</Text>
-        )}
+      <HStack gap={1} vAlign="center" width="100%">
         <Button
-          label={`Edit ${prop.name}`}
+          className="cell-trigger"
           variant="ghost"
           size="sm"
-          isIconOnly
-          icon={<Icon icon={PencilIcon} size="xsm" color="secondary" />}
-          onClick={() => setEditing(true)}
-        />
+          width="100%"
+          label={`Edit ${prop.name}`}
+          onClick={startEdit}
+        >
+          {matched ? (
+            <Text>{matched.title}</Text>
+          ) : currentId ? (
+            <Text type="code" color="secondary">{currentId.slice(0, 8)}</Text>
+          ) : (
+            <Text color="secondary">—</Text>
+          )}
+        </Button>
+        {matched ? (
+          <Button
+            label={`Open ${matched.title}`}
+            tooltip="Open record"
+            variant="ghost"
+            size="sm"
+            isIconOnly
+            href={`/records/${matched.id}`}
+            icon={<Icon icon="externalLink" size="xsm" color="secondary" />}
+          />
+        ) : null}
       </HStack>
     );
   }
 
-  // Date: inline DateInput when editing.
+  // Date: click cell directly to pick date; commits on change.
   if (prop.type === "date" && editing) {
     return (
-      <HStack gap={1} vAlign="center">
-        <DateInput
-          label={prop.name}
-          isLabelHidden
-          value={(draft || undefined) as `${number}${number}${number}${number}-${number}${number}-${number}${number}` | undefined}
-          onChange={(next) => {
-            setEditing(false);
+      <DateInput
+        label={prop.name}
+        isLabelHidden
+        value={(draft || undefined) as `${number}${number}${number}${number}-${number}${number}-${number}${number}` | undefined}
+        onChange={(next) => {
+          setEditing(false);
+          if ((next ?? null) !== (raw ?? null)) {
             void onCommit(next ?? null);
-          }}
-        />
-        <Button label="Cancel" variant="ghost" size="sm" isIconOnly icon={<Icon icon="close" size="sm" />} onClick={() => setEditing(false)} />
-      </HStack>
+          }
+        }}
+        onBlur={() => setEditing(false)}
+      />
     );
   }
 
-  // Number: inline NumberInput when editing.
+  // Number: direct inline NumberInput, saves on Enter or blur.
   if (prop.type === "number" && editing) {
     return (
-      <HStack
-        as="form"
-        gap={1}
-        vAlign="center"
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault();
-          setEditing(false);
-          void onCommit(numDraft);
-        }}
-      >
-        <NumberInput label={prop.name} isLabelHidden value={numDraft} onChange={setNumDraft} />
-        <Button label="Save" variant="primary" size="sm" type="submit" />
-        <Button label="Cancel" variant="ghost" size="sm" isIconOnly icon={<Icon icon="close" size="sm" />} onClick={() => setEditing(false)} />
-      </HStack>
+      <NumberInput
+        label={prop.name}
+        isLabelHidden
+        value={numDraft}
+        onChange={setNumDraft}
+        onKeyDown={onNumberKeyDown}
+        onBlur={commitNumber}
+        hasAutoFocus
+        width="100%"
+      />
     );
   }
 
-  // Text / Title / URL inline edit form.
+  // Text / Title / URL: direct inline TextInput, saves on Enter or blur, Escape cancels.
   if (editing) {
     return (
-      <HStack
-        as="form"
-        gap={1}
-        vAlign="center"
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault();
-          setEditing(false);
-          const trimmed = draft.trim();
-          if (isPrimary && !trimmed) return;
-          void onCommit(trimmed || null);
-        }}
-      >
-        <TextInput
-          label={prop.name}
-          type={prop.type === "url" ? "url" : "text"}
-          isLabelHidden
-          value={draft}
-          onChange={setDraft}
-          onKeyDown={handleKeyDown}
-          hasAutoFocus
-        />
-        <Button label="Save" variant="primary" size="sm" type="submit" />
-        <Button label="Cancel" variant="ghost" size="sm" isIconOnly icon={<Icon icon="close" size="sm" />} onClick={() => setEditing(false)} />
-      </HStack>
+      <TextInput
+        label={prop.name}
+        type={prop.type === "url" ? "url" : "text"}
+        isLabelHidden
+        value={draft}
+        onChange={setDraft}
+        onKeyDown={onTextKeyDown}
+        onBlur={commitText}
+        hasAutoFocus
+        width="100%"
+      />
     );
   }
 
-  // Primary Title column resting display: link to full record + subtle inline rename pencil.
+  // Primary Title cell: click title to edit right in cell, click Open to view record page.
   if (isPrimary) {
     return (
-      <HStack gap={2} vAlign="center">
-        <Icon icon={RecordIcon} size="sm" color="secondary" />
-        <Link href={`/records/${record.id}`}>{String(raw ?? record.title)}</Link>
+      <HStack gap={1} vAlign="center" width="100%">
         <Button
-          label={`Rename ${record.title}`}
-          tooltip="Rename row"
+          className="cell-trigger"
           variant="ghost"
           size="sm"
-          isIconOnly
-          icon={<Icon icon={PencilIcon} size="xsm" color="secondary" />}
+          width="100%"
+          label={`Edit ${record.title}`}
           onClick={startEdit}
+        >
+          <HStack gap={2} vAlign="center">
+            <Icon icon={RecordIcon} size="sm" color="secondary" />
+            <Text weight="medium">{String(raw ?? record.title)}</Text>
+          </HStack>
+        </Button>
+        <Button
+          label="Open"
+          variant="ghost"
+          size="sm"
+          href={`/records/${record.id}`}
+          endContent={<Icon icon="chevronRight" size="xsm" color="secondary" />}
         />
       </HStack>
     );
   }
 
-  // URL resting display: clickable link + edit pencil.
+  // URL cell: click cell to edit in place, click link icon to open URL.
   if (prop.type === "url" && raw) {
     const href = String(raw);
     return (
-      <HStack gap={1} vAlign="center">
-        <Link href={href} target="_blank" rel="noopener noreferrer">{href}</Link>
+      <HStack gap={1} vAlign="center" width="100%">
         <Button
+          className="cell-trigger"
+          variant="ghost"
+          size="sm"
+          width="100%"
           label={`Edit ${prop.name}`}
+          onClick={startEdit}
+        >
+          <Text>{href}</Text>
+        </Button>
+        <Button
+          label={`Open ${href}`}
+          tooltip="Open link"
           variant="ghost"
           size="sm"
           isIconOnly
-          icon={<Icon icon={PencilIcon} size="xsm" color="secondary" />}
-          onClick={startEdit}
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          icon={<Icon icon="externalLink" size="xsm" color="secondary" />}
         />
       </HStack>
     );
   }
 
-  // Default resting display (text, number, date, empty url).
+  // Default cell (text, number, date, empty url): click anywhere in cell to edit in place.
+  const hasValue = raw !== null && raw !== undefined && raw !== "";
   return (
-    <HStack gap={1} vAlign="center">
-      <Text color={raw !== null && raw !== undefined && raw !== "" ? "primary" : "secondary"}>
-        {raw !== null && raw !== undefined && raw !== "" ? String(raw) : "—"}
-      </Text>
-      <Button
-        label={`Edit ${prop.name}`}
-        variant="ghost"
-        size="sm"
-        isIconOnly
-        icon={<Icon icon={PencilIcon} size="xsm" color="secondary" />}
-        onClick={startEdit}
-      />
-    </HStack>
+    <Button
+      className="cell-trigger"
+      variant="ghost"
+      size="sm"
+      width="100%"
+      label={`Edit ${prop.name}`}
+      onClick={startEdit}
+    >
+      <Text color={hasValue ? "primary" : "secondary"}>{hasValue ? String(raw) : "—"}</Text>
+    </Button>
   );
 }

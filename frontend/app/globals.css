@@ -37,3 +37,10 @@ body {
 #content table :is(th, td):last-child {
   padding-inline-end: 0;
 }
+
+#content table .cell-trigger {
+  justify-content: flex-start;
+  text-align: start;
+  font-weight: inherit;
+  min-width: 0;
+}

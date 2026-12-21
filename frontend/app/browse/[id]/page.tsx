@@ -50,7 +50,11 @@ export default function SpaceBrowsePage() {
       {error ? <p>{error}</p> : null}
       {data ? (
         <>
-          <h1 className="view-title">{data.space.name}</h1>
+          <p className="crumbs"><Link href="/browse">Browse</Link> / {data.space.name}</p>
+          <div className="page-head">
+            <h1 className="view-title">{data.space.name}</h1>
+            <p className="page-lead">Pages and tables in this space, then files.</p>
+          </div>
           <Tree nodes={data.tree} />
           <h2>Files</h2>
           <ul>

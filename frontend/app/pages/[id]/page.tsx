@@ -55,7 +55,10 @@ export default function PageView() {
       {error ? <p>{error}</p> : null}
       {page && !edit ? (
         <>
-          {page.parent_path.length ? <p className="muted">{page.parent_path.join(" / ")}</p> : null}
+          <p className="crumbs">
+            <Link href="/browse">Browse</Link>
+            {page.parent_path.length ? ` / ${page.parent_path.join(" / ")}` : ""}
+          </p>
           <h1 className="view-title">{page.title}</h1>
           <Provenance {...page.provenance} space_name={page.space_name} />
           <Markdown source={page.body} />

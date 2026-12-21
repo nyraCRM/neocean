@@ -45,10 +45,11 @@ export default function SignInPage() {
       <main className="signin">
         <form onSubmit={onSubmit}>
           <p className="brand">
-            <Image src="/logo.png" alt="" width={40} height={40} />
+            <Image src="/logo.png" alt="" width={28} height={28} />
             Neocean
           </p>
-          <h1 className="view-title">Sign in to this workspace</h1>
+          <h1 className="view-title">Sign in</h1>
+          <p className="page-lead">Sign in to this workspace.</p>
           <label className="field-label" htmlFor="userid">User id</label>
           <input
             ref={useridRef}

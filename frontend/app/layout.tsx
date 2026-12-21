@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import { Host_Grotesk, JetBrains_Mono } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
-const host = Host_Grotesk({ subsets: ["latin"], weight: ["400", "500"], display: "swap" });
-const mono = JetBrains_Mono({
+const sans = Geist({ subsets: ["latin"], display: "swap" });
+const mono = Geist_Mono({
   subsets: ["latin"],
-  weight: ["400", "500"],
   display: "swap",
   variable: "--mono",
 });
@@ -16,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${host.className} ${mono.variable}`}>
+    <html lang="en" className={`${sans.className} ${mono.variable}`}>
       <body>{children}</body>
     </html>
   );

@@ -44,9 +44,13 @@ export default function DatabasePage() {
       {error ? <p>{error}</p> : null}
       {db ? (
         <>
-          {db.parent_path.length ? <p className="muted">{db.parent_path.join(" / ")}</p> : null}
+          <p className="crumbs">
+            <Link href="/browse">Browse</Link>
+            {db.parent_path.length ? ` / ${db.parent_path.join(" / ")}` : ""}
+          </p>
           <h1 className="view-title">{db.title}</h1>
           <Provenance {...db.provenance} space_name={db.space_name} />
+          <div className="table-card">
           <table className="data">
             <thead>
               <tr>{db.properties.map((p) => <th key={p.id}>{p.name}</th>)}</tr>
@@ -63,6 +67,7 @@ export default function DatabasePage() {
               ))}
             </tbody>
           </table>
+          </div>
           <form className="stack" onSubmit={addRecord} style={{ marginTop: 24 }}>
             <label className="field-label" htmlFor="new-title">Title</label>
             <input id="new-title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} />

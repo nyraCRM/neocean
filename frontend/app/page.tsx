@@ -1,12 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { FormEvent, Suspense, useEffect, useState } from "react";
 import { Shell } from "@/components/Shell";
 import { api, Hit, objectHref, SearchResponse, Space } from "@/lib/api";
 
 export default function SearchPage() {
-  const [prompt, setPrompt] = useState("");
+  return (
+    <Suspense fallback={<Shell title="Search"><p className="muted">Loading</p></Shell>}>
+      <SearchFromQuery />
+    </Suspense>
+  );
+}
+
+function SearchFromQuery() {
+  const params = useSearchParams();
+  return <SearchView key={params.get("q") || ""} initial={params.get("q") || ""} />;
+}
+
+function SearchView({ initial }: { initial: string }) {
+  const [prompt, setPrompt] = useState(initial);
   const [spaces, setSpaces] = useState<Space[]>([]);
   const [spaceId, setSpaceId] = useState("");
   const [type, setType] = useState("");
@@ -18,12 +32,11 @@ export default function SearchPage() {
     api<{ spaces: Space[] }>("/v1/spaces").then((d) => setSpaces(d.spaces)).catch(() => undefined);
   }, []);
 
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (!prompt.trim()) return;
+  async function runSearch(nextPrompt: string) {
+    if (!nextPrompt.trim()) return;
     setStatus("Searching");
     try {
-      const body: Record<string, unknown> = { prompt: prompt.trim() };
+      const body: Record<string, unknown> = { prompt: nextPrompt.trim() };
       if (spaceId) body.space_id = spaceId;
       if (type) body.types = [type];
       const data = await api<SearchResponse>("/v1/search", { method: "POST", body: JSON.stringify(body) });
@@ -35,26 +48,51 @@ export default function SearchPage() {
     }
   }
 
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    await runSearch(prompt);
+  }
+
+  useEffect(() => {
+    if (!initial.trim()) return;
+    let cancelled = false;
+    api<SearchResponse>("/v1/search", { method: "POST", body: JSON.stringify({ prompt: initial.trim() }) })
+      .then((data) => {
+        if (cancelled) return;
+        setResult(data);
+        setSearched(true);
+      })
+      .catch(() => {
+        if (!cancelled) setStatus("Search failed. Try again.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initial]);
+
   return (
-    <Shell
-      title="Search"
-      action={<button className="btn" type="submit" form="search-form">Search the workspace</button>}
-    >
-      <div className="home-enter">
-        <h1 className="view-title">Search this workspace</h1>
-        <form id="search-form" onSubmit={onSubmit}>
-          <label className="field-label" htmlFor="q">Search</label>
-          <input
-            className="search"
-            id="q"
-            name="q"
-            type="search"
-            autoFocus
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-          />
-        </form>
+    <Shell title="Search">
+      <div className="page-head">
+        <h1 className="view-title">Search</h1>
+        <p className="page-lead">Search pages, records, and files in this workspace.</p>
       </div>
+      <form id="search-form" className="panel search-panel" onSubmit={onSubmit}>
+        <div className="search-row">
+          <div className="grow">
+            <label className="field-label" htmlFor="q">Search</label>
+            <input
+              className="search"
+              id="q"
+              name="q"
+              type="search"
+              autoFocus
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+            />
+          </div>
+          <button className="btn" type="submit">Search the workspace</button>
+        </div>
+      </form>
       {result ? (
         <p className="rewrite" aria-live="polite">
           {result.rewrite_failed
@@ -76,7 +114,6 @@ export default function SearchPage() {
           <option value="file">File</option>
         </select>
       </div>
-      {!searched && !status ? <p>Search pages, records, and files in this workspace.</p> : null}
       {status ? <p role="status" aria-live="polite">{status}</p> : null}
       {result?.answer ? (
         <section className="answer" aria-labelledby="answer-label">
@@ -96,7 +133,7 @@ export default function SearchPage() {
       ) : null}
       {searched && result && result.hits.length === 0 ? <p>No results for this prompt.</p> : null}
       {result && result.hits.length > 0 ? (
-        <ol className="results">
+        <ol className="results table-card">
           {result.hits.map((hit) => <ResultRow key={hit.id} hit={hit} />)}
         </ol>
       ) : null}

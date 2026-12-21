@@ -54,18 +54,18 @@ Never: seamless, unlock, elevate, a pun on Neocean, invented customer counts
 
 ## 4. Locked deal
 
-Dealt 2026-12-20 from the design-taste skill, then revised the same day when the Neocean logo arrived. The logo replaces the dealt dots mark. Its navy and coral replace the dealt `white-link-blue` palette. Type, radius, and buttons stay as dealt. Do not pick a different pairing by taste. Do not redraw the logo.
+Dealt 2026-12-20 from the design-taste skill, then revised the same day when the Neocean logo arrived. On 2026-12-21 the signed-in UI was rebuilt to follow the Supermemory Console chrome: collapsible sidebar, Geist, 14px body, 10px cards, table lists. The Neocean logo stays. Coral remains the brand accent. Do not redraw the logo. Do not copy Supermemory product surfaces (playground, memory graph, billing, connectors).
 
 **Plan line**
 
 ```
 kind: software
-deal: brand from the logo (white ground, navy ink #14213d, coral action darkened to #e25f50) · type host (Host Grotesk + JetBrains Mono) · radius sharp · buttons tonal · mark: client logo assets/logo.png · ground sage unused on the app
+deal: console chrome (white ground, #f5f5f5 sidebar, Geist + Geist Mono, 10px cards) · coral accent #e25f50 from the logo · ink primary buttons · mark: client logo assets/logo.png
 superseded: palette white-link-blue · mark dots
 marketing-only, held for a later public page: hero triptych · nav-cards re-dealt to nav-centre (no photographs) · footer-columns · close-word · rhythm surface-pairs · moment pinned-chapters · effect grain-gradient
 ```
 
-Logo: `assets/logo.png`. A 128×128 PNG with a transparent ground. A circular navy badge holding two coral circular marks side by side. Use the file as given. In the rail it sits at 40×40 beside the word Neocean. Do not recolour it, split the two marks, or substitute a drawn mark.
+Logo: `assets/logo.png`. A 128×128 PNG with a transparent ground. A circular navy badge holding two coral circular marks side by side. Use the file as given. In the rail it sits at 28×28 beside the word Neocean. Do not recolour it, split the two marks, or substitute a drawn mark.
 
 Palette from the logo, through `start.mjs brand`, with the action darkened so it passes 3:1 on the white ground:
 
@@ -83,12 +83,11 @@ The coral on the logo file stays `#ff6b5b`. Only the UI action is darkened.
 
 Type:
 
-- Display and text: Host Grotesk, display weight 500, tracking `-0.035em` (`-0.04em` at hero size on a later public page).
-- Mono: JetBrains Mono, for ids, scores, model names, markdown source, and key prefixes.
-- Load from Google Fonts with `display=swap`. Never Inter, Roboto, or the system look as the designed face.
-- Weights: 400 body, 500 labels, buttons, titles. Never 700 or 800.
+- Display and text: Geist. Page titles 20px / 600. Body 14px / 400.
+- Mono: Geist Mono, for ids, scores, model names, markdown source, and key prefixes.
+- Load from Google Fonts with `display=swap`.
 
-Keep Host Grotesk and JetBrains Mono. Colour tokens come from the logo brand block above. Do not invent extra colour tokens. Never violet or lavender.
+Keep Geist and Geist Mono. Ground is white with a `#f5f5f5` sidebar. Coral `#e25f50` marks the current nav item, focus, and citations. Primary buttons are ink. Never violet or lavender.
 
 Ground `sage` and effect `grain-gradient` were dealt with the marketing hero. They stay off the signed-in app. The app ground is `--p-bg`.
 
@@ -121,14 +120,14 @@ The signed-in app is a tool chrome, not a marketing page.
 +--------+------------------------------------------+
 ```
 
-- Left rail, 240px from 1024px up: the name, then Search, Browse, Audit, Admin. The current item has `aria-current="page"` and a 2px bar in `--p-action`. The foot of the rail shows the signed-in userid and **Sign out**.
-- Top bar, 56px: the current view name on the left, the one primary action for that view on the right.
-- Main: one column of work, max 1120px, 24px side padding on a phone, 32px from 1024.
+- Left rail, 240px from 1024px up, collapsible to 60px with ⌘B: logo and Neocean, a Search… ⌘K control, then Search, Browse, Audit, Admin. The current item has `aria-current="page"` and a coral tint fill. The foot of the rail shows the signed-in userid and **Sign out**. Admin swaps the rail to Spaces, Members, Agent keys, and Rewrite model.
+- No desktop top bar. The page title sits in the main column. Object actions sit above the object.
+- Main: one column of work, max 1120px, 16px side padding on a phone, 32px from 1024.
 - Under 1024px the rail becomes a menu button and a full-screen sheet. v1 is not a mobile app; the web UI still has to work at 390px and must not scroll sideways at 320px.
-- The rail and the top bar are opaque `--p-bg` with a 1px hairline. No blur, no floating pill, no shrink on scroll.
+- The rail is opaque `#f5f5f5`. No blur, no floating pill.
 - Nothing else is fixed. No chat bubble, no help pill, no back-to-top, no toast stack beyond one status line.
 
-The skip link is the first tab stop. Focus rings are 2px in `--p-action`, drawn at once, never under the top bar.
+The skip link is the first tab stop. Focus rings are 2px in coral `#e25f50`, drawn at once.
 
 ## 7. Surfaces
 
@@ -237,24 +236,23 @@ Marketing sizes (h1 72px) are for a later public page. The app scale:
 
 | Role | Size / leading | Weight |
 | --- | --- | --- |
-| View title (`h1`) | 28 / 34 | 500 |
-| Section title (`h2`) | 20 / 28 | 500 |
-| Object title | 28 / 34 | 500 |
-| Body, result title, field text | 16 / 26 | 400, titles 500 |
-| Snippet, table cell | 16 / 24 | 400 |
+| View title (`h1`) | 20 / 26 | 600 |
+| Section title (`h2`) | 16 / 22 | 600 |
+| Object title | 20 / 26 | 600 |
+| Body, result title, field text | 14 / 21 | 400, titles 600 |
+| Snippet, table cell | 14 / 21 | 400 |
 | Label, meta, provenance | 13 / 18 | 500 for the label, 400 for the value |
-| Mono ids, scores, model ids | 13 / 18 | 400 |
+| Mono ids, scores, model ids | 12 / 18 | 400 |
 
-Nothing under 13px. Body and snippets use `--p-ink` at 7:1 or more. `--p-muted` is for labels, dates, and meta only. Sentence case everywhere. No tracked capitals.
+Body and snippets use ink. Secondary text is `#5b6472`. Sentence case everywhere except table column headers.
 
 ## 9. Colour, radius, buttons
 
-- Interface 90 to 95% neutral. Colour is the one accent `#e25f50` on the primary button, the focus ring, and links. The logo keeps its own coral and navy.
-- Hairlines: 1px, ink at 12 to 15%.
-- Radius sharp: 4 / 6 / 8. Controls 4, panels 6, frames 8.
-- Buttons: 44px tall, 16px label, `data-buttons="tonal"`. Primary filled accent. Secondary: surface fill, ink label, 1px hairline. No ghost, gradient, or shadow button. No third style.
-- Hover: primary fill steps 14% toward ink and the box steps up 1px; press sinks 1px and scales 0.985. 150ms in, 120ms out, 90ms press. Page CSS does not override button transform.
-- Links: one underline style. Result titles are the row link; the title underlines on hover.
+- Interface 90 to 95% neutral. Coral `#e25f50` marks current nav, focus, and citations. Primary buttons are ink. The logo keeps its own coral and navy.
+- Hairlines: 1px `#ededed`.
+- Radius: 8px controls, 10px cards, 14px sign-in and command palette.
+- Buttons: 44px tall, 14px label. Primary filled ink. Secondary: white fill, ink label, 1px hairline.
+- Links: ink or coral. Result titles are the row link.
 
 ## 10. Motion
 

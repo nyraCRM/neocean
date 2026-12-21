@@ -50,7 +50,10 @@ export default function RecordPage() {
       {error ? <p>{error}</p> : null}
       {rec && !edit ? (
         <>
-          {rec.parent_path.length ? <p className="muted">{rec.parent_path.join(" / ")}</p> : null}
+          <p className="crumbs">
+            <Link href="/browse">Browse</Link>
+            {rec.parent_path.length ? ` / ${rec.parent_path.join(" / ")}` : ""}
+          </p>
           <h1 className="view-title">{rec.title}</h1>
           <Provenance {...rec.provenance} space_name={rec.space_name} />
           <dl className="props">

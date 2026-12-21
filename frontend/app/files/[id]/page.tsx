@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { DeleteControl, Provenance } from "@/components/ObjectChrome";
@@ -48,6 +49,7 @@ export default function FilePage() {
       {error ? <p>{error}</p> : null}
       {file && !edit ? (
         <>
+          <p className="crumbs"><Link href="/browse">Browse</Link> / {file.space_name}</p>
           <h1 className="view-title">{file.filename}</h1>
           <Provenance {...file.provenance} space_name={file.space_name} />
           <p className="muted">{file.media_type} · {file.size_bytes} bytes</p>

@@ -70,11 +70,19 @@ export default function AdminPage() {
 
   return (
     <Shell title="Admin">
-      <h1 className="view-title">Admin</h1>
+      <div className="page-head">
+        <h1 className="view-title">Admin</h1>
+        <p className="page-lead">Spaces, members, agent keys, and the rewrite model.</p>
+      </div>
       {error ? <p>{error}</p> : null}
 
-      <h2>Spaces</h2>
-      <ul>{spaces.map((s) => <li key={s.id}>{s.name}</li>)}</ul>
+      <h2 id="spaces">Spaces</h2>
+      <div className="table-card">
+        <table className="data">
+          <thead><tr><th>Space</th></tr></thead>
+          <tbody>{spaces.map((s) => <tr key={s.id}><td>{s.name}</td></tr>)}</tbody>
+        </table>
+      </div>
       <form className="stack" onSubmit={async (e: FormEvent) => {
         e.preventDefault();
         await api("/v1/admin/spaces", { method: "POST", body: JSON.stringify({ name: spaceName }) });
@@ -86,22 +94,30 @@ export default function AdminPage() {
         <button className="btn-secondary" type="submit">Create space</button>
       </form>
 
-      <h2>Members</h2>
-      <ul>{members.map((m) => (
-        <li key={m.id}>
-          {m.userid} · {new Date(m.created_at).toLocaleString()}
-          <form className="row" onSubmit={async (e) => {
-            e.preventDefault();
-            const next = new FormData(e.currentTarget).get("password") as string;
-            await api(`/v1/admin/members/${m.id}/password`, { method: "POST", body: JSON.stringify({ password: next }) });
-            e.currentTarget.reset();
-          }}>
-            <label className="field-label" htmlFor={`pw-${m.id}`}>Set password</label>
-            <input id={`pw-${m.id}`} name="password" type="password" />
-            <button className="btn-secondary" type="submit">Set password</button>
-          </form>
-        </li>
-      ))}</ul>
+      <h2 id="members">Members</h2>
+      <div className="table-card">
+        <table className="data">
+          <thead><tr><th>User id</th><th>Created</th><th>Password</th></tr></thead>
+          <tbody>{members.map((m) => (
+            <tr key={m.id}>
+              <td>{m.userid}</td>
+              <td className="muted">{new Date(m.created_at).toLocaleString()}</td>
+              <td>
+                <form className="row" onSubmit={async (e) => {
+                  e.preventDefault();
+                  const next = new FormData(e.currentTarget).get("password") as string;
+                  await api(`/v1/admin/members/${m.id}/password`, { method: "POST", body: JSON.stringify({ password: next }) });
+                  e.currentTarget.reset();
+                }}>
+                  <label className="field-label" htmlFor={`pw-${m.id}`}>Set password</label>
+                  <input id={`pw-${m.id}`} name="password" type="password" />
+                  <button className="btn-secondary" type="submit">Set password</button>
+                </form>
+              </td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
       <form className="stack" onSubmit={async (e) => {
         e.preventDefault();
         await api("/v1/admin/members", { method: "POST", body: JSON.stringify({ userid, password }) });
@@ -116,41 +132,50 @@ export default function AdminPage() {
         <button className="btn-secondary" type="submit">Add member</button>
       </form>
 
-      <h2>Agent keys</h2>
-      {secret ? <p>Copy this secret now. It is not shown again. <code>{secret}</code></p> : null}
-      <ul>{keys.map((k) => (
-        <li key={k.id}>
-          {k.name} · <code>{k.prefix}</code>
-          {k.revoked_at ? ` · revoked ${new Date(k.revoked_at).toLocaleString()}` : null}
-          <div className="row">
-            {(["can_read", "can_write", "can_delete"] as const).map((grant) => (
-              <label key={grant}>
-                <input
-                  type="checkbox"
-                  checked={k[grant]}
-                  disabled={Boolean(k.revoked_at)}
-                  onChange={async (e) => {
-                    await api(`/v1/admin/keys/${k.id}`, { method: "PATCH", body: JSON.stringify({ [grant]: e.target.checked }) });
+      <h2 id="keys">Agent keys</h2>
+      {secret ? <p className="panel">Copy this secret now. It is not shown again. <code>{secret}</code></p> : null}
+      <div className="table-card">
+        <table className="data">
+          <thead><tr><th>Key</th><th>Prefix</th><th>Grants</th><th></th></tr></thead>
+          <tbody>{keys.map((k) => (
+            <tr key={k.id}>
+              <td>{k.name}{k.revoked_at ? <span className="muted"> · revoked {new Date(k.revoked_at).toLocaleString()}</span> : null}</td>
+              <td><code>{k.prefix}</code></td>
+              <td>
+                <div className="row">
+                  {(["can_read", "can_write", "can_delete"] as const).map((grant) => (
+                    <label key={grant}>
+                      <input
+                        type="checkbox"
+                        checked={k[grant]}
+                        disabled={Boolean(k.revoked_at)}
+                        onChange={async (e) => {
+                          await api(`/v1/admin/keys/${k.id}`, { method: "PATCH", body: JSON.stringify({ [grant]: e.target.checked }) });
+                          await reload();
+                        }}
+                      />
+                      {grant === "can_read" ? "Read" : grant === "can_write" ? "Write" : "Delete"}
+                    </label>
+                  ))}
+                </div>
+              </td>
+              <td>
+                {!k.revoked_at ? (
+                  <button className="btn-secondary" type="button" onClick={async () => {
+                    if (revokeId !== k.id) {
+                      setRevokeId(k.id);
+                      return;
+                    }
+                    await api(`/v1/admin/keys/${k.id}/revoke`, { method: "POST" });
+                    setRevokeId("");
                     await reload();
-                  }}
-                />
-                {grant === "can_read" ? "Read" : grant === "can_write" ? "Write" : "Delete"}
-              </label>
-            ))}
-            {!k.revoked_at ? (
-              <button className="btn-secondary" type="button" onClick={async () => {
-                if (revokeId !== k.id) {
-                  setRevokeId(k.id);
-                  return;
-                }
-                await api(`/v1/admin/keys/${k.id}/revoke`, { method: "POST" });
-                setRevokeId("");
-                await reload();
-              }}>{revokeId === k.id ? "Confirm revoke" : "Revoke key"}</button>
-            ) : null}
-          </div>
-        </li>
-      ))}</ul>
+                  }}>{revokeId === k.id ? "Confirm revoke" : "Revoke key"}</button>
+                ) : null}
+              </td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
       <form className="stack" onSubmit={async (e) => {
         e.preventDefault();
         const created = await api<{ secret: string }>("/v1/admin/keys", {
@@ -182,7 +207,7 @@ export default function AdminPage() {
         <button className="btn" type="submit">Create key</button>
       </form>
 
-      <h2>Rewrite model</h2>
+      <h2 id="rewrite">Rewrite model</h2>
       <form className="stack" onSubmit={async (e) => {
         e.preventDefault();
         await api("/v1/admin/rewrite", { method: "PUT", body: JSON.stringify({ provider }) });

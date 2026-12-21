@@ -12,15 +12,32 @@ export default function BrowsePage() {
   }, []);
   return (
     <Shell title="Browse">
-      <h1 className="view-title">Browse spaces</h1>
-      <ul className="tree">
-        {spaces.map((space) => (
-          <li key={space.id}>
-            <Link href={`/browse/${space.id}`}>{space.name}</Link>
-            <span className="muted"> · {space.page_count} pages · {space.database_count} tables · {space.file_count} files</span>
-          </li>
-        ))}
-      </ul>
+      <div className="page-head">
+        <h1 className="view-title">Browse</h1>
+        <p className="page-lead">Open a space to walk its pages, tables, and files.</p>
+      </div>
+      <div className="table-card">
+        <table className="data">
+          <thead>
+            <tr>
+              <th>Space</th>
+              <th>Pages</th>
+              <th>Tables</th>
+              <th>Files</th>
+            </tr>
+          </thead>
+          <tbody>
+            {spaces.map((space) => (
+              <tr key={space.id}>
+                <td><Link href={`/browse/${space.id}`}>{space.name}</Link></td>
+                <td>{space.page_count}</td>
+                <td>{space.database_count}</td>
+                <td>{space.file_count}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Shell>
   );
 }

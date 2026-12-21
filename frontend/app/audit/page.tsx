@@ -38,7 +38,10 @@ export default function AuditPage() {
 
   return (
     <Shell title="Audit">
-      <h1 className="view-title">Audit writes</h1>
+      <div className="page-head">
+        <h1 className="view-title">Audit</h1>
+        <p className="page-lead">Every write, with actor, object, and space.</p>
+      </div>
       <div className="filters">
         <label className="field-label" htmlFor="space">Space</label>
         <select id="space" value={spaceId} onChange={(e) => setSpaceId(e.target.value)}>
@@ -60,14 +63,30 @@ export default function AuditPage() {
           <option value="file">File</option>
         </select>
       </div>
-      <ul className="tree">
-        {events.map((event) => (
-          <li key={event.id}>
-            <span className="muted">{new Date(event.created_at).toLocaleString()} · {event.actor_type} {event.actor_name} · {event.action} · {event.object_type} · {event.space_name} · </span>
-            <Link href={objectHref(event.object_type, event.object_id)}>{event.object_title}</Link>
-          </li>
-        ))}
-      </ul>
+      <div className="table-card">
+        <table className="data">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Actor</th>
+              <th>Action</th>
+              <th>Object</th>
+              <th>Space</th>
+            </tr>
+          </thead>
+          <tbody>
+            {events.map((event) => (
+              <tr key={event.id}>
+                <td className="muted">{new Date(event.created_at).toLocaleString()}</td>
+                <td>{event.actor_type} {event.actor_name}</td>
+                <td>{event.action}</td>
+                <td><Link href={objectHref(event.object_type, event.object_id)}>{event.object_title}</Link></td>
+                <td>{event.space_name}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Shell>
   );
 }

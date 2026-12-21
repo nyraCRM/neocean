@@ -1,5 +1,9 @@
 "use client";
 
+import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Shell } from "@/components/Shell";
@@ -15,24 +19,28 @@ export default function AccountPage() {
 
   return (
     <Shell title="Account">
-      <div className="page-head">
-        <h1 className="view-title">Account</h1>
-        <p className="page-lead">The signed-in human for this workspace.</p>
-      </div>
-      <div className="panel stack">
-        <p><span className="muted">User id</span><br />{me?.userid || "—"}</p>
-        <p><span className="muted">Role</span><br />{me?.is_admin ? "Admin" : "Member"}</p>
-        <button
-          className="btn-secondary"
-          type="button"
+      <VStack gap={2}>
+        <Heading level={1}>Account</Heading>
+        <Text color="secondary" as="p">The signed-in human for this workspace.</Text>
+      </VStack>
+      <VStack gap={3} maxWidth={640}>
+        <VStack gap={1}>
+          <Text color="secondary">User id</Text>
+          <Text>{me?.userid || "—"}</Text>
+        </VStack>
+        <VStack gap={1}>
+          <Text color="secondary">Role</Text>
+          <Text>{me?.is_admin ? "Admin" : "Member"}</Text>
+        </VStack>
+        <Button
+          label="Sign out"
+          variant="secondary"
           onClick={async () => {
             await api("/v1/auth/logout", { method: "POST" }).catch(() => undefined);
             router.replace("/signin");
           }}
-        >
-          Sign out
-        </button>
-      </div>
+        />
+      </VStack>
     </Shell>
   );
 }

@@ -1,6 +1,15 @@
 "use client";
 
-import Link from "next/link";
+import { Button } from "@astryxdesign/core/Button";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Link } from "@astryxdesign/core/Link";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
 import { useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import { Shell } from "@/components/Shell";
@@ -8,7 +17,7 @@ import { api, Hit, objectHref, SearchResponse, Space } from "@/lib/api";
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={<Shell title="Search"><p className="muted">Loading</p></Shell>}>
+    <Suspense fallback={<Shell title="Search"><Text color="secondary" as="p">Loading</Text></Shell>}>
       <SearchFromQuery />
     </Suspense>
   );
@@ -22,8 +31,8 @@ function SearchFromQuery() {
 function SearchView({ initial }: { initial: string }) {
   const [prompt, setPrompt] = useState(initial);
   const [spaces, setSpaces] = useState<Space[]>([]);
-  const [spaceId, setSpaceId] = useState("");
-  const [type, setType] = useState("");
+  const [spaceId, setSpaceId] = useState("all");
+  const [type, setType] = useState("all");
   const [result, setResult] = useState<SearchResponse | null>(null);
   const [status, setStatus] = useState("");
   const [searched, setSearched] = useState(false);
@@ -37,8 +46,8 @@ function SearchView({ initial }: { initial: string }) {
     setStatus("Searching");
     try {
       const body: Record<string, unknown> = { prompt: nextPrompt.trim() };
-      if (spaceId) body.space_id = spaceId;
-      if (type) body.types = [type];
+      if (spaceId !== "all") body.space_id = spaceId;
+      if (type !== "all") body.types = [type];
       const data = await api<SearchResponse>("/v1/search", { method: "POST", body: JSON.stringify(body) });
       setResult(data);
       setSearched(true);
@@ -72,70 +81,74 @@ function SearchView({ initial }: { initial: string }) {
 
   return (
     <Shell title="Search">
-      <div className="page-head">
-        <h1 className="view-title">Search</h1>
-        <p className="page-lead">Search pages, records, and files in this workspace.</p>
-      </div>
-      <form id="search-form" className="panel search-panel" onSubmit={onSubmit}>
-        <div className="search-row">
-          <div className="grow">
-            <label className="field-label" htmlFor="q">Search</label>
-            <input
-              className="search"
-              id="q"
-              name="q"
-              type="search"
-              autoFocus
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-            />
-          </div>
-          <button className="btn" type="submit">Search the workspace</button>
-        </div>
-      </form>
+      <VStack gap={2}>
+        <Heading level={1}>Search</Heading>
+        <Text color="secondary" as="p">Search pages, records, and files in this workspace.</Text>
+      </VStack>
+      <VStack as="form" id="search-form" gap={3} onSubmit={onSubmit}>
+        <HStack gap={3} vAlign="end" wrap="wrap">
+          <TextInput
+            label="Search"
+            type="search"
+            htmlName="q"
+            hasAutoFocus
+            value={prompt}
+            onChange={setPrompt}
+            width="100%"
+          />
+          <Button label="Search the workspace" variant="primary" type="submit" />
+        </HStack>
+      </VStack>
       {result ? (
-        <p className="rewrite" aria-live="polite">
+        <Text color="secondary" as="p">
           {result.rewrite_failed
             ? "Rewrite failed. Searched the original prompt."
-            : <>Rewritten query: <code>{result.rewritten_query}</code></>}
-        </p>
+            : <>Rewritten query: <Text type="code">{result.rewritten_query}</Text></>}
+        </Text>
       ) : null}
-      <div className="filters">
-        <label className="field-label" htmlFor="space">Space</label>
-        <select id="space" value={spaceId} onChange={(e) => setSpaceId(e.target.value)}>
-          <option value="">All spaces</option>
-          {spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-        <label className="field-label" htmlFor="type">Type</label>
-        <select id="type" value={type} onChange={(e) => setType(e.target.value)}>
-          <option value="">All</option>
-          <option value="page">Page</option>
-          <option value="record">Record</option>
-          <option value="file">File</option>
-        </select>
-      </div>
-      {status ? <p role="status" aria-live="polite">{status}</p> : null}
+      <HStack gap={3} wrap="wrap">
+        <Selector
+          label="Space"
+          value={spaceId}
+          onChange={setSpaceId}
+          options={[{ value: "all", label: "All spaces" }, ...spaces.map((s) => ({ value: s.id, label: s.name }))]}
+        />
+        <Selector
+          label="Type"
+          value={type}
+          onChange={setType}
+          options={[
+            { value: "all", label: "All" },
+            { value: "page", label: "Page" },
+            { value: "record", label: "Record" },
+            { value: "file", label: "File" },
+          ]}
+        />
+      </HStack>
+      {status ? <Text as="p">{status}</Text> : null}
       {result?.answer ? (
-        <section className="answer" aria-labelledby="answer-label">
-          <h2 id="answer-label">Answer</h2>
+        <VStack gap={3}>
+          <Heading level={2}>Answer</Heading>
           {result.answer.spans.map((span, i) => (
-            <div key={i}>
-              <p>{span.text}</p>
-              <Link className="cite" href={objectHref(span.citation.object_type, span.citation.id, span.citation.heading_anchor)}>
+            <VStack key={i} gap={1}>
+              <Text as="p">{span.text}</Text>
+              <Link href={objectHref(span.citation.object_type, span.citation.id, span.citation.heading_anchor)}>
                 {label(span.citation.object_type)} · {span.citation.title}
                 {span.citation.parent_path.length ? ` · ${span.citation.parent_path.join(" / ")}` : ""}
                 {span.citation.section ? ` · ${span.citation.section}` : ""}
                 {span.citation.file_page ? ` · page ${span.citation.file_page}` : ""}
               </Link>
-            </div>
+            </VStack>
           ))}
-        </section>
+        </VStack>
       ) : null}
-      {searched && result && result.hits.length === 0 ? <p>No results for this prompt.</p> : null}
+      {searched && result && result.hits.length === 0 ? (
+        <EmptyState title="No results for this prompt." headingLevel={2} />
+      ) : null}
       {result && result.hits.length > 0 ? (
-        <ol className="results table-card">
+        <List hasDividers>
           {result.hits.map((hit) => <ResultRow key={hit.id} hit={hit} />)}
-        </ol>
+        </List>
       ) : null}
     </Shell>
   );
@@ -143,21 +156,21 @@ function SearchView({ initial }: { initial: string }) {
 
 function ResultRow({ hit }: { hit: Hit }) {
   return (
-    <li>
-      <Link href={objectHref(hit.object_type, hit.id, hit.heading_anchor)}>
-        <span className="type">{label(hit.object_type)}</span>
-        <span className="title">{hit.title}</span>
-        <span className="score">{hit.score.toFixed(3)}</span>
-        {hit.section || hit.file_page ? (
-          <span className="section">{hit.section || `Page ${hit.file_page}`}</span>
-        ) : null}
-        <span className="snippet">{hit.snippet}</span>
-        <span className="meta">
-          {hit.parent_path.length ? `${hit.parent_path.join(" / ")} · ` : ""}
-          {hit.space_name} · {hit.actor_type} {hit.actor_name} · {new Date(hit.updated_at).toLocaleString()}
-        </span>
-      </Link>
-    </li>
+    <ListItem
+      href={objectHref(hit.object_type, hit.id, hit.heading_anchor)}
+      label={hit.title}
+      description={
+        <VStack gap={1}>
+          <Text type="supporting">{label(hit.object_type)}{hit.section || hit.file_page ? ` · ${hit.section || `Page ${hit.file_page}`}` : ""}</Text>
+          <Text as="p">{hit.snippet}</Text>
+          <Text type="supporting">
+            {hit.parent_path.length ? `${hit.parent_path.join(" / ")} · ` : ""}
+            {hit.space_name} · {hit.actor_type} {hit.actor_name} · {new Date(hit.updated_at).toLocaleString()}
+          </Text>
+        </VStack>
+      }
+      endContent={<Text type="code">{hit.score.toFixed(3)}</Text>}
+    />
   );
 }
 

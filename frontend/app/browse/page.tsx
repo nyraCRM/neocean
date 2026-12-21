@@ -1,9 +1,15 @@
 "use client";
 
-import Link from "next/link";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Link } from "@astryxdesign/core/Link";
+import { Table } from "@astryxdesign/core/Table";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import { useEffect, useState } from "react";
 import { Shell } from "@/components/Shell";
 import { api, Space } from "@/lib/api";
+
+type SpaceRow = Space & Record<string, unknown>;
 
 export default function BrowsePage() {
   const [spaces, setSpaces] = useState<Space[]>([]);
@@ -12,32 +18,21 @@ export default function BrowsePage() {
   }, []);
   return (
     <Shell title="Browse">
-      <div className="page-head">
-        <h1 className="view-title">Browse</h1>
-        <p className="page-lead">Open a space to walk its pages, tables, and files.</p>
-      </div>
-      <div className="table-card">
-        <table className="data">
-          <thead>
-            <tr>
-              <th>Space</th>
-              <th>Pages</th>
-              <th>Tables</th>
-              <th>Files</th>
-            </tr>
-          </thead>
-          <tbody>
-            {spaces.map((space) => (
-              <tr key={space.id}>
-                <td><Link href={`/browse/${space.id}`}>{space.name}</Link></td>
-                <td>{space.page_count}</td>
-                <td>{space.database_count}</td>
-                <td>{space.file_count}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <VStack gap={2}>
+        <Heading level={1}>Browse</Heading>
+        <Text color="secondary" as="p">Open a space to walk its pages, tables, and files.</Text>
+      </VStack>
+      <Table
+        data={spaces as SpaceRow[]}
+        idKey="id"
+        hasHover
+        columns={[
+          { key: "name", header: "Space", renderCell: (space) => <Link href={`/browse/${space.id}`}>{space.name}</Link> },
+          { key: "page_count", header: "Pages" },
+          { key: "database_count", header: "Tables" },
+          { key: "file_count", header: "Files" },
+        ]}
+      />
     </Shell>
   );
 }

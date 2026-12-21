@@ -1,6 +1,12 @@
 "use client";
 
-import Link from "next/link";
+import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Link } from "@astryxdesign/core/Link";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
 import { useParams, useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { DeleteControl, Provenance } from "@/components/ObjectChrome";
@@ -45,38 +51,37 @@ export default function FilePage() {
   }
 
   return (
-    <Shell title="File" action={!edit && file ? <button className="btn" type="button" onClick={() => setEdit(true)}>Edit file metadata</button> : null}>
-      {error ? <p>{error}</p> : null}
+    <Shell title="File" action={!edit && file ? <Button label="Edit file metadata" variant="primary" onClick={() => setEdit(true)} /> : null}>
+      {error ? <Text as="p">{error}</Text> : null}
       {file && !edit ? (
-        <>
-          <p className="crumbs"><Link href="/browse">Browse</Link> / {file.space_name}</p>
-          <h1 className="view-title">{file.filename}</h1>
+        <VStack gap={4}>
+          <Text color="secondary" as="p"><Link href="/browse">Browse</Link> / {file.space_name}</Text>
+          <Heading level={1}>{file.filename}</Heading>
           <Provenance {...file.provenance} space_name={file.space_name} />
-          <p className="muted">{file.media_type} · {file.size_bytes} bytes</p>
-          <p><a href={fileUrl(file.id)}>Download original</a></p>
+          <Text color="secondary" as="p">{file.media_type} · {file.size_bytes} bytes</Text>
+          <Link href={fileUrl(file.id)}>Download original</Link>
           {file.media_type.startsWith("image/") ? (
             // Original blob from the backend; next/image cannot optimize an authenticated API URL.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={fileUrl(file.id)} alt={file.filename} style={{ maxWidth: "100%" }} />
+            <img src={fileUrl(file.id)} alt={file.filename} />
           ) : null}
-          {file.media_type === "application/pdf" ? <iframe title={file.filename} src={fileUrl(file.id)} style={{ width: "100%", height: 480, border: "1px solid var(--hair)" }} /> : null}
-          {file.extraction_ok === true ? <pre className="markdown">{file.extracted_text}</pre> : null}
-          {file.extraction_ok === false ? <p>Text extraction failed. The file is stored and searchable by filename.</p> : null}
-          {file.extraction_ok == null ? <p>Text extraction is still running. The file is stored and searchable by filename.</p> : null}
+          {file.media_type === "application/pdf" ? <iframe title={file.filename} src={fileUrl(file.id)} /> : null}
+          {file.extraction_ok === true ? <Text as="p" type="code">{file.extracted_text}</Text> : null}
+          {file.extraction_ok === false ? <Text as="p">Text extraction failed. The file is stored and searchable by filename.</Text> : null}
+          {file.extraction_ok == null ? <Text as="p">Text extraction is still running. The file is stored and searchable by filename.</Text> : null}
           <DeleteControl onDelete={async () => { await api(`/v1/files/${id}`, { method: "DELETE" }); router.push("/browse"); }} />
-        </>
+        </VStack>
       ) : null}
       {file && edit ? (
-        <form className="stack" onSubmit={save}>
-          <h1 className="view-title">Edit file metadata</h1>
-          <label className="field-label" htmlFor="filename">Filename</label>
-          <input id="filename" type="text" value={filename} onChange={(e) => setFilename(e.target.value)} />
-          <div className="row">
-            <button className="btn" type="submit">Save changes</button>
-            <button className="btn-secondary" type="button" onClick={() => { setEdit(false); setFilename(file.filename); }}>Discard changes</button>
-          </div>
-          {saveError ? <p className="error">{saveError}</p> : null}
-        </form>
+        <VStack as="form" gap={3} onSubmit={save}>
+          <Heading level={1}>Edit file metadata</Heading>
+          <TextInput label="Filename" value={filename} onChange={setFilename} />
+          <HStack gap={2}>
+            <Button label="Save changes" variant="primary" type="submit" />
+            <Button label="Discard changes" variant="secondary" onClick={() => { setEdit(false); setFilename(file.filename); }} />
+          </HStack>
+          {saveError ? <Text as="p">{saveError}</Text> : null}
+        </VStack>
       ) : null}
     </Shell>
   );

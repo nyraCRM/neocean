@@ -1,6 +1,12 @@
 "use client";
 
-import Link from "next/link";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Link } from "@astryxdesign/core/Link";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Table } from "@astryxdesign/core/Table";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import { useEffect, useState } from "react";
 import { Shell } from "@/components/Shell";
 import { api, objectHref, Space } from "@/lib/api";
@@ -16,12 +22,13 @@ type Event = {
   object_title: string;
   space_name: string;
 };
+type EventRow = Event & Record<string, unknown>;
 
 export default function AuditPage() {
   const [spaces, setSpaces] = useState<Space[]>([]);
-  const [spaceId, setSpaceId] = useState("");
-  const [actorType, setActorType] = useState("");
-  const [objectType, setObjectType] = useState("");
+  const [spaceId, setSpaceId] = useState("all");
+  const [actorType, setActorType] = useState("all");
+  const [objectType, setObjectType] = useState("all");
   const [events, setEvents] = useState<Event[]>([]);
 
   useEffect(() => {
@@ -30,63 +37,60 @@ export default function AuditPage() {
 
   useEffect(() => {
     const params = new URLSearchParams();
-    if (spaceId) params.set("space_id", spaceId);
-    if (actorType) params.set("actor_type", actorType);
-    if (objectType) params.set("object_type", objectType);
+    if (spaceId !== "all") params.set("space_id", spaceId);
+    if (actorType !== "all") params.set("actor_type", actorType);
+    if (objectType !== "all") params.set("object_type", objectType);
     api<{ events: Event[] }>(`/v1/audit?${params}`).then((d) => setEvents(d.events)).catch(() => undefined);
   }, [spaceId, actorType, objectType]);
 
   return (
     <Shell title="Audit">
-      <div className="page-head">
-        <h1 className="view-title">Audit</h1>
-        <p className="page-lead">Every write, with actor, object, and space.</p>
-      </div>
-      <div className="filters">
-        <label className="field-label" htmlFor="space">Space</label>
-        <select id="space" value={spaceId} onChange={(e) => setSpaceId(e.target.value)}>
-          <option value="">All spaces</option>
-          {spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-        <label className="field-label" htmlFor="actor">Actor type</label>
-        <select id="actor" value={actorType} onChange={(e) => setActorType(e.target.value)}>
-          <option value="">All</option>
-          <option value="human">Human</option>
-          <option value="agent">Agent</option>
-        </select>
-        <label className="field-label" htmlFor="otype">Object type</label>
-        <select id="otype" value={objectType} onChange={(e) => setObjectType(e.target.value)}>
-          <option value="">All</option>
-          <option value="page">Page</option>
-          <option value="database">Table</option>
-          <option value="record">Record</option>
-          <option value="file">File</option>
-        </select>
-      </div>
-      <div className="table-card">
-        <table className="data">
-          <thead>
-            <tr>
-              <th>Time</th>
-              <th>Actor</th>
-              <th>Action</th>
-              <th>Object</th>
-              <th>Space</th>
-            </tr>
-          </thead>
-          <tbody>
-            {events.map((event) => (
-              <tr key={event.id}>
-                <td className="muted">{new Date(event.created_at).toLocaleString()}</td>
-                <td>{event.actor_type} {event.actor_name}</td>
-                <td>{event.action}</td>
-                <td><Link href={objectHref(event.object_type, event.object_id)}>{event.object_title}</Link></td>
-                <td>{event.space_name}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <VStack gap={2}>
+        <Heading level={1}>Audit</Heading>
+        <Text color="secondary" as="p">Every write, with actor, object, and space.</Text>
+      </VStack>
+      <HStack gap={3} wrap="wrap">
+        <Selector
+          label="Space"
+          value={spaceId}
+          onChange={setSpaceId}
+          options={[{ value: "all", label: "All spaces" }, ...spaces.map((s) => ({ value: s.id, label: s.name }))]}
+        />
+        <Selector
+          label="Actor type"
+          value={actorType}
+          onChange={setActorType}
+          options={[
+            { value: "all", label: "All" },
+            { value: "human", label: "Human" },
+            { value: "agent", label: "Agent" },
+          ]}
+        />
+        <Selector
+          label="Object type"
+          value={objectType}
+          onChange={setObjectType}
+          options={[
+            { value: "all", label: "All" },
+            { value: "page", label: "Page" },
+            { value: "database", label: "Table" },
+            { value: "record", label: "Record" },
+            { value: "file", label: "File" },
+          ]}
+        />
+      </HStack>
+      <Table
+        data={events as EventRow[]}
+        idKey="id"
+        hasHover
+        columns={[
+          { key: "created_at", header: "Time", renderCell: (event) => new Date(event.created_at).toLocaleString() },
+          { key: "actor_name", header: "Actor", renderCell: (event) => `${event.actor_type} ${event.actor_name}` },
+          { key: "action", header: "Action" },
+          { key: "object_title", header: "Object", renderCell: (event) => <Link href={objectHref(event.object_type, event.object_id)}>{event.object_title}</Link> },
+          { key: "space_name", header: "Space" },
+        ]}
+      />
     </Shell>
   );
 }

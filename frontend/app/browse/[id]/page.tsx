@@ -1,12 +1,29 @@
 "use client";
 
-import Link from "next/link";
+import { Button } from "@astryxdesign/core/Button";
+import { FileInput } from "@astryxdesign/core/FileInput";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Link } from "@astryxdesign/core/Link";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { TreeList, type TreeListItemData } from "@astryxdesign/core/TreeList";
+import { VStack } from "@astryxdesign/core/VStack";
 import { useParams, useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { Shell } from "@/components/Shell";
 import { api, objectHref } from "@/lib/api";
 
 type Node = { object_type: string; id: string; title: string; children: Node[] };
+
+function toTree(nodes: Node[]): TreeListItemData[] {
+  return nodes.map((node) => ({
+    id: node.id,
+    label: `${node.object_type} · ${node.title}`,
+    href: objectHref(node.object_type, node.id),
+    children: node.children.length ? toTree(node.children) : undefined,
+  }));
+}
 
 export default function SpaceBrowsePage() {
   const { id } = useParams<{ id: string }>();
@@ -15,6 +32,7 @@ export default function SpaceBrowsePage() {
   const [error, setError] = useState("");
   const [pageTitle, setPageTitle] = useState("");
   const [tableTitle, setTableTitle] = useState("");
+  const [file, setFile] = useState<File | null>(null);
   useEffect(() => {
     api<typeof data>(`/v1/spaces/${id}/tree`).then(setData).catch(() => setError("This object is not available."));
   }, [id]);
@@ -37,77 +55,47 @@ export default function SpaceBrowsePage() {
     router.push(`/databases/${db.id}`);
   }
 
-  async function upload(event: FormEvent<HTMLFormElement>) {
+  async function upload(event: FormEvent) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    if (!file) return;
+    const form = new FormData();
     form.set("space_id", id);
-    const file = await api<{ id: string }>("/v1/files", { method: "POST", body: form });
-    router.push(`/files/${file.id}`);
+    form.set("file", file);
+    const uploaded = await api<{ id: string }>("/v1/files", { method: "POST", body: form });
+    router.push(`/files/${uploaded.id}`);
   }
 
   return (
     <Shell title="Browse">
-      {error ? <p>{error}</p> : null}
+      {error ? <Text as="p">{error}</Text> : null}
       {data ? (
-        <>
-          <p className="crumbs"><Link href="/browse">Browse</Link> / {data.space.name}</p>
-          <div className="page-head">
-            <h1 className="view-title">{data.space.name}</h1>
-            <p className="page-lead">Pages and tables in this space, then files.</p>
-          </div>
-          <Tree nodes={data.tree} />
-          <h2>Files</h2>
-          <ul>
-            {data.files.map((file) => (
-              <li key={file.id}><Link href={`/files/${file.id}`}>{file.filename}</Link></li>
+        <VStack gap={4}>
+          <Text color="secondary" as="p"><Link href="/browse">Browse</Link> / {data.space.name}</Text>
+          <VStack gap={2}>
+            <Heading level={1}>{data.space.name}</Heading>
+            <Text color="secondary" as="p">Pages and tables in this space, then files.</Text>
+          </VStack>
+          {data.tree.length ? <TreeList items={toTree(data.tree)} /> : <Text color="secondary" as="p">No pages in this space.</Text>}
+          <Heading level={2}>Files</Heading>
+          <List>
+            {data.files.map((item) => (
+              <ListItem key={item.id} href={`/files/${item.id}`} label={item.filename} />
             ))}
-          </ul>
-          <form className="stack" onSubmit={createPage}>
-            <label className="field-label" htmlFor="page-title">Page title</label>
-            <input id="page-title" type="text" value={pageTitle} onChange={(e) => setPageTitle(e.target.value)} />
-            <button className="btn-secondary" type="submit">Create page</button>
-          </form>
-          <form className="stack" onSubmit={createTable}>
-            <label className="field-label" htmlFor="table-title">Table title</label>
-            <input id="table-title" type="text" value={tableTitle} onChange={(e) => setTableTitle(e.target.value)} />
-            <button className="btn-secondary" type="submit">Create table</button>
-          </form>
-          <form className="stack" onSubmit={upload}>
-            <label className="field-label" htmlFor="file">File</label>
-            <input id="file" name="file" type="file" />
-            <button className="btn-secondary" type="submit">Upload file</button>
-          </form>
-        </>
+          </List>
+          <VStack as="form" gap={3} maxWidth={640} onSubmit={createPage}>
+            <TextInput label="Page title" value={pageTitle} onChange={setPageTitle} />
+            <Button label="Create page" variant="secondary" type="submit" />
+          </VStack>
+          <VStack as="form" gap={3} maxWidth={640} onSubmit={createTable}>
+            <TextInput label="Table title" value={tableTitle} onChange={setTableTitle} />
+            <Button label="Create table" variant="secondary" type="submit" />
+          </VStack>
+          <VStack as="form" gap={3} maxWidth={640} onSubmit={upload}>
+            <FileInput label="File" value={file} onChange={(next) => setFile(Array.isArray(next) ? next[0] ?? null : next)} />
+            <Button label="Upload file" variant="secondary" type="submit" />
+          </VStack>
+        </VStack>
       ) : null}
     </Shell>
-  );
-}
-
-function Tree({ nodes }: { nodes: Node[] }) {
-  return (
-    <ul className="tree">
-      {nodes.map((node) => <TreeItem key={node.id} node={node} />)}
-    </ul>
-  );
-}
-
-function TreeItem({ node }: { node: Node }) {
-  const [open, setOpen] = useState(true);
-  return (
-    <li>
-      {node.children.length ? (
-        <button
-          className="disclose"
-          type="button"
-          aria-expanded={open}
-          aria-label={open ? `Collapse ${node.title}` : `Expand ${node.title}`}
-          onClick={() => setOpen(!open)}
-        >
-          {open ? "▾" : "▸"}
-        </button>
-      ) : null}
-      <Link href={objectHref(node.object_type, node.id)}>{node.object_type} · {node.title}</Link>
-      {open && node.children.length ? <Tree nodes={node.children} /> : null}
-    </li>
   );
 }

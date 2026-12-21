@@ -1,10 +1,18 @@
 "use client";
 
+import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Table } from "@astryxdesign/core/Table";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
 import { FormEvent, useEffect, useState } from "react";
 import { Shell } from "@/components/Shell";
 import { api } from "@/lib/api";
 
 type Member = { id: string; userid: string; is_admin: boolean; created_at: string };
+type MemberRow = Member & Record<string, unknown>;
 
 export default function TeamPage() {
   const [members, setMembers] = useState<Member[]>([]);
@@ -25,51 +33,47 @@ export default function TeamPage() {
 
   return (
     <Shell title="Team">
-      <div className="page-head">
-        <h1 className="view-title">Team</h1>
-        <p className="page-lead">The people in this workspace.</p>
-      </div>
-      {error ? <p>{error}</p> : null}
-      <div className="table-card">
-        <table className="data">
-          <thead><tr><th>Member</th><th>Role</th><th>Created</th><th>Password</th></tr></thead>
-          <tbody>
-            {members.map((member) => (
-              <tr key={member.id}>
-                <td>{member.userid}</td>
-                <td>{member.is_admin ? "Admin" : "Member"}</td>
-                <td className="muted">{new Date(member.created_at).toLocaleString()}</td>
-                <td>
-                  <form className="row" onSubmit={async (e) => {
-                    e.preventDefault();
-                    const next = new FormData(e.currentTarget).get("password") as string;
-                    await api(`/v1/admin/members/${member.id}/password`, { method: "POST", body: JSON.stringify({ password: next }) });
-                    e.currentTarget.reset();
-                  }}>
-                    <label className="field-label" htmlFor={`pw-${member.id}`}>Set password</label>
-                    <input id={`pw-${member.id}`} name="password" type="password" />
-                    <button className="btn-secondary" type="submit">Set password</button>
-                  </form>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <form className="stack" onSubmit={async (e: FormEvent) => {
+      <VStack gap={2}>
+        <Heading level={1}>Team</Heading>
+        <Text color="secondary" as="p">The people in this workspace.</Text>
+      </VStack>
+      {error ? <Text as="p">{error}</Text> : null}
+      <Table
+        data={members as MemberRow[]}
+        idKey="id"
+        columns={[
+          { key: "userid", header: "Member" },
+          { key: "is_admin", header: "Role", renderCell: (member) => member.is_admin ? "Admin" : "Member" },
+          { key: "created_at", header: "Created", renderCell: (member) => new Date(member.created_at).toLocaleString() },
+          { key: "id", header: "Password", renderCell: (member) => <SetPassword memberId={member.id} /> },
+        ]}
+      />
+      <VStack as="form" gap={3} maxWidth={640} onSubmit={async (e: FormEvent) => {
         e.preventDefault();
         await api("/v1/admin/members", { method: "POST", body: JSON.stringify({ userid, password }) });
         setUserid("");
         setPassword("");
         await reload();
       }}>
-        <h2>Add member</h2>
-        <label className="field-label" htmlFor="new-userid">User id</label>
-        <input id="new-userid" type="text" value={userid} onChange={(e) => setUserid(e.target.value)} />
-        <label className="field-label" htmlFor="new-password">Password</label>
-        <input id="new-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        <button className="btn" type="submit">Add member</button>
-      </form>
+        <Heading level={2}>Add member</Heading>
+        <TextInput label="User id" value={userid} onChange={setUserid} />
+        <TextInput label="Password" type="password" value={password} onChange={setPassword} />
+        <Button label="Add member" variant="primary" type="submit" />
+      </VStack>
     </Shell>
+  );
+}
+
+function SetPassword({ memberId }: { memberId: string }) {
+  const [password, setPassword] = useState("");
+  return (
+    <HStack as="form" gap={2} vAlign="end" onSubmit={async (e: FormEvent) => {
+      e.preventDefault();
+      await api(`/v1/admin/members/${memberId}/password`, { method: "POST", body: JSON.stringify({ password }) });
+      setPassword("");
+    }}>
+      <TextInput label="Set password" type="password" value={password} onChange={setPassword} isLabelHidden />
+      <Button label="Set password" variant="secondary" type="submit" />
+    </HStack>
   );
 }

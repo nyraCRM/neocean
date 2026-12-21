@@ -1,6 +1,17 @@
 "use client";
 
-import Link from "next/link";
+import { Button } from "@astryxdesign/core/Button";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { DateInput } from "@astryxdesign/core/DateInput";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Link } from "@astryxdesign/core/Link";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
 import { useParams, useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { DeleteControl, Provenance } from "@/components/ObjectChrome";
@@ -46,63 +57,73 @@ export default function RecordPage() {
   }
 
   return (
-    <Shell title="Record" action={!edit && rec ? <button className="btn" type="button" onClick={() => setEdit(true)}>Edit this record</button> : null}>
-      {error ? <p>{error}</p> : null}
+    <Shell title="Record" action={!edit && rec ? <Button label="Edit this record" variant="primary" onClick={() => setEdit(true)} /> : null}>
+      {error ? <Text as="p">{error}</Text> : null}
       {rec && !edit ? (
-        <>
-          <p className="crumbs">
+        <VStack gap={4}>
+          <Text color="secondary" as="p">
             <Link href="/browse">Browse</Link>
             {rec.parent_path.length ? ` / ${rec.parent_path.join(" / ")}` : ""}
-          </p>
-          <h1 className="view-title">{rec.title}</h1>
+          </Text>
+          <Heading level={1}>{rec.title}</Heading>
           <Provenance {...rec.provenance} space_name={rec.space_name} />
-          <dl className="props">
+          <VStack gap={2}>
             {rec.schema.map((prop) => (
-              <div key={prop.id} style={{ display: "contents" }}>
-                <dt>{prop.name}</dt>
-                <dd>{String(rec.properties[prop.id] ?? "")}</dd>
-              </div>
+              <HStack key={prop.id} gap={3}>
+                <Text color="secondary">{prop.name}</Text>
+                <Text>{String(rec.properties[prop.id] ?? "")}</Text>
+              </HStack>
             ))}
-          </dl>
-          <h2>Attachments</h2>
-          <ul>{rec.attachments.map((f) => <li key={f.id}><Link href={`/files/${f.id}`}>{f.filename}</Link></li>)}</ul>
-          <h2>Child pages and tables</h2>
-          <ul>{rec.children.map((c) => <li key={c.id}><Link href={objectHref(c.object_type, c.id)}>{c.object_type} · {c.title}</Link></li>)}</ul>
+          </VStack>
+          <Heading level={2}>Attachments</Heading>
+          <List>
+            {rec.attachments.map((f) => <ListItem key={f.id} href={`/files/${f.id}`} label={f.filename} />)}
+          </List>
+          <Heading level={2}>Child pages and tables</Heading>
+          <List>
+            {rec.children.map((c) => <ListItem key={c.id} href={objectHref(c.object_type, c.id)} label={`${c.object_type} · ${c.title}`} />)}
+          </List>
           <DeleteControl onDelete={async () => { await api(`/v1/records/${id}`, { method: "DELETE" }); router.push("/browse"); }} />
-        </>
+        </VStack>
       ) : null}
       {rec && edit ? (
-        <form className="stack" onSubmit={save}>
-          <h1 className="view-title">Edit this record</h1>
+        <VStack as="form" gap={3} onSubmit={save}>
+          <Heading level={1}>Edit this record</Heading>
           {rec.schema.map((prop) => (
-            <div key={prop.id}>
-              <label className="field-label" htmlFor={prop.id}>{prop.name}</label>
+            <VStack key={prop.id} gap={1}>
               {field(prop, draft[prop.id], (v) => setDraft({ ...draft, [prop.id]: v }))}
-            </div>
+            </VStack>
           ))}
-          <div className="row">
-            <button className="btn" type="submit">Save changes</button>
-            <button className="btn-secondary" type="button" onClick={() => { setEdit(false); setDraft(rec.properties); }}>Discard changes</button>
-          </div>
-          {saveError ? <p className="error">{saveError}</p> : null}
-        </form>
+          <HStack gap={2}>
+            <Button label="Save changes" variant="primary" type="submit" />
+            <Button label="Discard changes" variant="secondary" onClick={() => { setEdit(false); setDraft(rec.properties); }} />
+          </HStack>
+          {saveError ? <Text as="p">{saveError}</Text> : null}
+        </VStack>
       ) : null}
     </Shell>
   );
 }
 
-function field(prop: { id: string; type: string; options?: string[] }, value: unknown, onChange: (v: unknown) => void) {
+function field(prop: { id: string; name: string; type: string; options?: string[] }, value: unknown, onChange: (v: unknown) => void) {
   if (prop.type === "checkbox") {
-    return <input id={prop.id} type="checkbox" checked={Boolean(value)} onChange={(e) => onChange(e.target.checked)} />;
+    return <CheckboxInput label={prop.name} value={Boolean(value)} onChange={onChange} />;
   }
   if (prop.type === "select") {
     return (
-      <select id={prop.id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)}>
-        <option value=""></option>
-        {(prop.options || []).map((o) => <option key={o}>{o}</option>)}
-      </select>
+      <Selector
+        label={prop.name}
+        value={String(value ?? "")}
+        onChange={onChange}
+        options={[{ value: "", label: "None" }, ...(prop.options || []).map((o) => ({ value: o, label: o }))]}
+      />
     );
   }
-  const type = prop.type === "number" ? "number" : prop.type === "date" ? "date" : prop.type === "url" ? "url" : "text";
-  return <input id={prop.id} type={type} value={String(value ?? "")} onChange={(e) => onChange(prop.type === "number" ? Number(e.target.value) : e.target.value)} />;
+  if (prop.type === "number") {
+    return <NumberInput label={prop.name} value={typeof value === "number" ? value : Number(value) || null} onChange={onChange} />;
+  }
+  if (prop.type === "date") {
+    return <DateInput label={prop.name} value={(String(value ?? "") || undefined) as `${number}${number}${number}${number}-${number}${number}-${number}${number}` | undefined} onChange={(next) => onChange(next ?? "")} />;
+  }
+  return <TextInput label={prop.name} type={prop.type === "url" ? "url" : "text"} value={String(value ?? "")} onChange={onChange} />;
 }

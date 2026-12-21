@@ -1,8 +1,17 @@
 "use client";
 
+import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Table } from "@astryxdesign/core/Table";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
 import { FormEvent, useEffect, useState } from "react";
 import { Shell } from "@/components/Shell";
 import { api, Space } from "@/lib/api";
+
+type SpaceRow = Space & Record<string, unknown>;
 
 export default function SpacesSettingsPage() {
   const [spaces, setSpaces] = useState<Space[]>([]);
@@ -22,49 +31,47 @@ export default function SpacesSettingsPage() {
 
   return (
     <Shell title="Spaces">
-      <div className="page-head">
-        <h1 className="view-title">Spaces</h1>
-        <p className="page-lead">Spaces are the retrieval boundary for agent keys.</p>
-      </div>
-      {error ? <p>{error}</p> : null}
-      <div className="table-card">
-        <table className="data">
-          <thead><tr><th>Space</th><th>Pages</th><th>Tables</th><th>Files</th><th></th></tr></thead>
-          <tbody>
-            {spaces.map((space) => (
-              <tr key={space.id}>
-                <td>{space.name || "Untitled space"}</td>
-                <td>{space.page_count}</td>
-                <td>{space.database_count}</td>
-                <td>{space.file_count}</td>
-                <td>
-                  <form className="row" onSubmit={async (e) => {
-                    e.preventDefault();
-                    const name = String(new FormData(e.currentTarget).get("name") || "").trim();
-                    if (!name) return;
-                    await api(`/v1/admin/spaces/${space.id}`, { method: "PATCH", body: JSON.stringify({ name }) });
-                    await reload();
-                  }}>
-                    <label className="field-label" htmlFor={`rename-${space.id}`}>Rename</label>
-                    <input id={`rename-${space.id}`} name="name" type="text" defaultValue={space.name} />
-                    <button className="btn-secondary" type="submit">Save name</button>
-                  </form>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <form className="stack" onSubmit={async (e: FormEvent) => {
+      <VStack gap={2}>
+        <Heading level={1}>Spaces</Heading>
+        <Text color="secondary" as="p">Spaces are the retrieval boundary for agent keys.</Text>
+      </VStack>
+      {error ? <Text as="p">{error}</Text> : null}
+      <Table
+        data={spaces as SpaceRow[]}
+        idKey="id"
+        columns={[
+          { key: "name", header: "Space", renderCell: (space) => space.name || "Untitled space" },
+          { key: "page_count", header: "Pages" },
+          { key: "database_count", header: "Tables" },
+          { key: "file_count", header: "Files" },
+          { key: "id", header: "Rename", renderCell: (space) => <RenameSpace space={space} onSaved={reload} /> },
+        ]}
+      />
+      <VStack as="form" gap={3} maxWidth={640} onSubmit={async (e: FormEvent) => {
         e.preventDefault();
         await api("/v1/admin/spaces", { method: "POST", body: JSON.stringify({ name: spaceName }) });
         setSpaceName("");
         await reload();
       }}>
-        <label className="field-label" htmlFor="space-name">Space name</label>
-        <input id="space-name" type="text" value={spaceName} onChange={(e) => setSpaceName(e.target.value)} />
-        <button className="btn" type="submit">Create space</button>
-      </form>
+        <TextInput label="Space name" value={spaceName} onChange={setSpaceName} />
+        <Button label="Create space" variant="primary" type="submit" />
+      </VStack>
     </Shell>
+  );
+}
+
+function RenameSpace({ space, onSaved }: { space: Space; onSaved: () => Promise<void> }) {
+  const [name, setName] = useState(space.name);
+  return (
+    <HStack as="form" gap={2} vAlign="end" onSubmit={async (e: FormEvent) => {
+      e.preventDefault();
+      const next = name.trim();
+      if (!next) return;
+      await api(`/v1/admin/spaces/${space.id}`, { method: "PATCH", body: JSON.stringify({ name: next }) });
+      await onSaved();
+    }}>
+      <TextInput label="Rename" value={name} onChange={setName} isLabelHidden />
+      <Button label="Save name" variant="secondary" type="submit" />
+    </HStack>
   );
 }

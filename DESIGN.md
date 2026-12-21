@@ -54,7 +54,7 @@ Never: seamless, unlock, elevate, a pun on Neocean, invented customer counts
 
 ## 4. Locked deal
 
-Dealt 2026-12-20 from the design-taste skill, then revised the same day when the Neocean logo arrived. On 2026-12-21 the signed-in UI was rebuilt to follow the Supermemory Console chrome: collapsible sidebar, Geist, 14px body, 10px cards, table lists. The Neocean logo stays. Coral remains the brand accent. Do not redraw the logo. Do not copy Supermemory product surfaces (playground, memory graph, billing, connectors).
+Dealt 2026-12-20 from the design-taste skill, then revised the same day when the Neocean logo arrived. On 2026-12-21 the signed-in UI was rebuilt to follow the Supermemory Console chrome: collapsible sidebar, Geist, 14px body, 10px cards, table lists. The same day the chrome moved onto Astryx, keeping that inspiration, the Neocean logo, Geist, the white ground, the `#f5f5f5` sidebar, coral current-nav, and ink primary buttons. Do not redraw the logo. Do not copy Supermemory product surfaces (playground, memory graph, billing, connectors).
 
 **Plan line**
 

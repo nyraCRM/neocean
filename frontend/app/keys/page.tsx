@@ -1,6 +1,17 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { Table } from "@astryxdesign/core/Table";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Shell } from "@/components/Shell";
 import { api, Space } from "@/lib/api";
 
@@ -15,6 +26,7 @@ type Key = {
   created_at: string;
   revoked_at: string | null;
 };
+type KeyRow = Key & Record<string, unknown>;
 
 function accessLabel(key: Key) {
   const grants = [key.can_read ? "Read" : null, key.can_write ? "Write" : null, key.can_delete ? "Delete" : null].filter(Boolean);
@@ -22,7 +34,6 @@ function accessLabel(key: Key) {
 }
 
 export default function KeysPage() {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const [spaces, setSpaces] = useState<Space[]>([]);
   const [keys, setKeys] = useState<Key[]>([]);
   const [query, setQuery] = useState("");
@@ -54,16 +65,6 @@ export default function KeysPage() {
     }).catch(() => setError("API keys are not available."));
   }, []);
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open) {
-      if (!dialog.open) dialog.showModal();
-    } else if (dialog.open) {
-      dialog.close();
-    }
-  }, [open]);
-
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return keys.filter((key) => {
@@ -89,126 +90,136 @@ export default function KeysPage() {
   }
 
   return (
-    <Shell title="API Keys">
-      <div className="page-head page-head-row">
-        <div>
-          <h1 className="view-title">API Keys</h1>
-          <p className="page-lead">Create keys that let agents use MCP and the API.</p>
-        </div>
-        <button className="btn" type="button" onClick={() => { setKeySpaces(spaces.map((s) => s.id)); setOpen(true); }}>Create key</button>
-      </div>
-      {error ? <p>{error}</p> : null}
+    <Shell
+      title="API Keys"
+      action={<Button label="Create key" variant="primary" onClick={() => { setKeySpaces(spaces.map((s) => s.id)); setOpen(true); }} />}
+    >
+      <VStack gap={2}>
+        <Heading level={1}>API Keys</Heading>
+        <Text color="secondary" as="p">Create keys that let agents use MCP and the API.</Text>
+      </VStack>
+      {error ? <Text as="p">{error}</Text> : null}
       {secret ? (
-        <p className="panel">
-          Copy this secret now. It is not shown again. <code>{secret}</code>{" "}
-          <button className="btn-secondary" type="button" onClick={() => navigator.clipboard.writeText(secret)}>Copy secret</button>
-        </p>
+        <Banner
+          status="success"
+          title="Copy this secret now. It is not shown again."
+          description={<Text type="code">{secret}</Text>}
+          collapsible={false}
+          endContent={
+            <Button
+              label="Copy secret"
+              variant="secondary"
+              icon={<Icon icon="copy" />}
+              onClick={() => navigator.clipboard.writeText(secret)}
+            />
+          }
+        />
       ) : null}
-      <input
-        className="search-keys"
+      <TextInput
+        label="Search keys"
         type="search"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={setQuery}
         placeholder="Search keys…"
-        aria-label="Search keys"
+        isLabelHidden
       />
-      <div className="table-card">
-        <table className="data">
-          <thead>
-            <tr>
-              <th>API key</th>
-              <th>Access</th>
-              <th>Spaces</th>
-              <th>Created</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((key) => (
-              <tr key={key.id}>
-                <td>
-                  <strong>{key.name}</strong>
-                  <div className="muted mono">{key.prefix}</div>
-                </td>
-                <td>
-                  {key.revoked_at ? accessLabel(key) : (
-                    <div className="row">
-                      {(["can_read", "can_write", "can_delete"] as const).map((grant) => (
-                        <label key={grant}>
-                          <input
-                            type="checkbox"
-                            checked={key[grant]}
-                            onChange={async (e) => {
-                              await api(`/v1/admin/keys/${key.id}`, { method: "PATCH", body: JSON.stringify({ [grant]: e.target.checked }) });
-                              await reload();
-                            }}
-                          />
-                          {grant === "can_read" ? "Read" : grant === "can_write" ? "Write" : "Delete"}
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                </td>
-                <td>{key.space_ids.length === spaces.length ? "All spaces" : `${key.space_ids.length} spaces`}</td>
-                <td className="muted">{new Date(key.created_at).toLocaleDateString()}</td>
-                <td>
-                  {!key.revoked_at ? (
-                    <button className="btn-secondary" type="button" onClick={async () => {
-                      if (revokeId !== key.id) {
-                        setRevokeId(key.id);
-                        return;
-                      }
-                      await api(`/v1/admin/keys/${key.id}/revoke`, { method: "POST" });
-                      setRevokeId("");
+      <Table
+        data={visible as KeyRow[]}
+        idKey="id"
+        hasHover
+        columns={[
+          {
+            key: "name",
+            header: "API key",
+            renderCell: (key) => (
+              <VStack gap={0}>
+                <Text weight="semibold">{key.name}</Text>
+                <Text type="code" color="secondary">{key.prefix}</Text>
+              </VStack>
+            ),
+          },
+          {
+            key: "can_read",
+            header: "Access",
+            renderCell: (key) => key.revoked_at ? accessLabel(key) : (
+              <HStack gap={2} wrap="wrap">
+                {(["can_read", "can_write", "can_delete"] as const).map((grant) => (
+                  <CheckboxInput
+                    key={grant}
+                    label={grant === "can_read" ? "Read" : grant === "can_write" ? "Write" : "Delete"}
+                    value={key[grant]}
+                    onChange={async (checked) => {
+                      await api(`/v1/admin/keys/${key.id}`, { method: "PATCH", body: JSON.stringify({ [grant]: checked }) });
                       await reload();
-                    }}>{revokeId === key.id ? "Confirm revoke" : "Revoke key"}</button>
-                  ) : <span className="muted">Revoked</span>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="muted table-foot">
-        {visible.length} {showRevoked ? "revoked" : "active"}
+                    }}
+                  />
+                ))}
+              </HStack>
+            ),
+          },
+          {
+            key: "space_ids",
+            header: "Spaces",
+            renderCell: (key) => key.space_ids.length === spaces.length ? "All spaces" : `${key.space_ids.length} spaces`,
+          },
+          { key: "created_at", header: "Created", renderCell: (key) => new Date(key.created_at).toLocaleDateString() },
+          {
+            key: "id",
+            header: "",
+            renderCell: (key) => !key.revoked_at ? (
+              <Button
+                label={revokeId === key.id ? "Confirm revoke" : "Revoke key"}
+                variant="secondary"
+                onClick={async () => {
+                  if (revokeId !== key.id) {
+                    setRevokeId(key.id);
+                    return;
+                  }
+                  await api(`/v1/admin/keys/${key.id}/revoke`, { method: "POST" });
+                  setRevokeId("");
+                  await reload();
+                }}
+              />
+            ) : <Text color="secondary">Revoked</Text>,
+          },
+        ]}
+      />
+      <HStack gap={2}>
+        <Text color="secondary">{visible.length} {showRevoked ? "revoked" : "active"}</Text>
         {revokedCount && !showRevoked ? (
-          <> · <button className="text-btn" type="button" onClick={() => setShowRevoked(true)}>View revoked ({revokedCount})</button></>
+          <Button label={`View revoked (${revokedCount})`} variant="ghost" onClick={() => setShowRevoked(true)} />
         ) : null}
         {showRevoked ? (
-          <> · <button className="text-btn" type="button" onClick={() => setShowRevoked(false)}>View active keys</button></>
+          <Button label="View active keys" variant="ghost" onClick={() => setShowRevoked(false)} />
         ) : null}
-      </p>
-      <dialog ref={dialogRef} className="dialog" aria-labelledby="create-key-title" onClose={() => setOpen(false)}>
-        <form onSubmit={createKey}>
-          <h2 id="create-key-title">Create API key</h2>
-          <p className="page-lead">Choose where this key works and what it can do.</p>
-          <label className="field-label" htmlFor="key-name">Key name</label>
-          <input id="key-name" type="text" value={keyName} onChange={(e) => setKeyName(e.target.value)} required />
-          <fieldset>
-            <legend>Spaces</legend>
+      </HStack>
+      <Dialog isOpen={open} onOpenChange={setOpen} purpose="form">
+        <DialogHeader title="Create API key" subtitle="Choose where this key works and what it can do." onOpenChange={setOpen} />
+        <VStack as="form" gap={3} padding={4} onSubmit={createKey}>
+          <TextInput label="Key name" value={keyName} onChange={setKeyName} isRequired />
+          <VStack gap={2}>
+            <Text weight="medium">Spaces</Text>
             {spaces.map((space) => (
-              <label key={space.id}>
-                <input
-                  type="checkbox"
-                  checked={keySpaces.includes(space.id)}
-                  onChange={(e) => setKeySpaces(e.target.checked ? [...keySpaces, space.id] : keySpaces.filter((id) => id !== space.id))}
-                />
-                {space.name || "Untitled space"}
-              </label>
+              <CheckboxInput
+                key={space.id}
+                label={space.name || "Untitled space"}
+                value={keySpaces.includes(space.id)}
+                onChange={(checked) => setKeySpaces(checked ? [...keySpaces, space.id] : keySpaces.filter((id) => id !== space.id))}
+              />
             ))}
-          </fieldset>
-          <fieldset>
-            <legend>Grants</legend>
-            <label><input type="checkbox" checked={grants.can_read} onChange={(e) => setGrants({ ...grants, can_read: e.target.checked })} /> Read</label>
-            <label><input type="checkbox" checked={grants.can_write} onChange={(e) => setGrants({ ...grants, can_write: e.target.checked })} /> Write</label>
-            <label><input type="checkbox" checked={grants.can_delete} onChange={(e) => setGrants({ ...grants, can_delete: e.target.checked })} /> Delete</label>
-          </fieldset>
-          <div className="row">
-            <button className="btn-secondary" type="button" onClick={() => setOpen(false)}>Cancel</button>
-            <button className="btn" type="submit">Create key</button>
-          </div>
-        </form>
-      </dialog>
+          </VStack>
+          <VStack gap={2}>
+            <Text weight="medium">Grants</Text>
+            <CheckboxInput label="Read" value={grants.can_read} onChange={(checked) => setGrants({ ...grants, can_read: checked })} />
+            <CheckboxInput label="Write" value={grants.can_write} onChange={(checked) => setGrants({ ...grants, can_write: checked })} />
+            <CheckboxInput label="Delete" value={grants.can_delete} onChange={(checked) => setGrants({ ...grants, can_delete: checked })} />
+          </VStack>
+          <HStack gap={2} hAlign="end">
+            <Button label="Cancel" variant="secondary" onClick={() => setOpen(false)} />
+            <Button label="Create key" variant="primary" type="submit" />
+          </HStack>
+        </VStack>
+      </Dialog>
     </Shell>
   );
 }

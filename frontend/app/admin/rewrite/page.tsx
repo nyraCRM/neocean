@@ -1,5 +1,10 @@
 "use client";
 
+import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
+import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import { FormEvent, useEffect, useState } from "react";
 import { Shell } from "@/components/Shell";
 import { api } from "@/lib/api";
@@ -23,18 +28,20 @@ export default function RewritePage() {
 
   return (
     <Shell title="Rewrite">
-      <div className="page-head">
-        <h1 className="view-title">Rewrite</h1>
-        <p className="page-lead">The model that rewrites a search prompt before ranking.</p>
-      </div>
-      {error ? <p>{error}</p> : null}
-      <form className="panel stack" onSubmit={save}>
-        <label><input type="radio" name="provider" checked={provider === "deepinfra"} onChange={() => setProvider("deepinfra")} /> DeepInfra Qwen/Qwen3.5-9B</label>
-        <label><input type="radio" name="provider" checked={provider === "groq"} onChange={() => setProvider("groq")} /> Groq openai/gpt-oss-20b</label>
-        <p className="muted">If rewrite fails, search uses the original prompt.</p>
-        <button className="btn" type="submit">Save rewrite model</button>
-        {saved ? <p className="muted" role="status">{saved}</p> : null}
-      </form>
+      <VStack gap={2}>
+        <Heading level={1}>Rewrite</Heading>
+        <Text color="secondary" as="p">The model that rewrites a search prompt before ranking.</Text>
+      </VStack>
+      {error ? <Text as="p">{error}</Text> : null}
+      <VStack as="form" gap={3} maxWidth={640} onSubmit={save}>
+        <RadioList label="Rewrite model" value={provider} onChange={setProvider}>
+          <RadioListItem value="deepinfra" label="DeepInfra Qwen/Qwen3.5-9B" />
+          <RadioListItem value="groq" label="Groq openai/gpt-oss-20b" />
+        </RadioList>
+        <Text color="secondary" as="p">If rewrite fails, search uses the original prompt.</Text>
+        <Button label="Save rewrite model" variant="primary" type="submit" />
+        {saved ? <Text color="secondary" as="p">{saved}</Text> : null}
+      </VStack>
     </Shell>
   );
 }

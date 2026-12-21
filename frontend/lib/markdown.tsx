@@ -1,3 +1,7 @@
+import { Heading } from "@astryxdesign/core/Heading";
+import { Link } from "@astryxdesign/core/Link";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import { objectHref } from "./api";
 
 function slug(text: string) {
@@ -10,22 +14,25 @@ function slug(text: string) {
 export function Markdown({ source }: { source: string }) {
   const blocks = source.split(/\n{2,}/);
   return (
-    <div className="markdown">
+    <VStack gap={3}>
       {blocks.map((block, i) => {
         const heading = /^(#{1,6})\s+(.*)$/.exec(block.trim());
         if (heading) {
-          const level = heading[1].length;
+          const level = Math.min(heading[1].length + 1, 6) as 2 | 3 | 4 | 5 | 6;
           const text = heading[2].trim();
-          const Tag = (`h${Math.min(level + 1, 6)}` as "h2");
           return (
-            <Tag key={i} id={slug(text)}>
+            <Heading key={i} id={slug(text)} level={level}>
               {text}
-            </Tag>
+            </Heading>
           );
         }
-        return <p key={i}>{renderInline(block)}</p>;
+        return (
+          <Text key={i} as="p">
+            {renderInline(block)}
+          </Text>
+        );
       })}
-    </div>
+    </VStack>
   );
 }
 
@@ -33,13 +40,13 @@ function renderInline(text: string) {
   const parts = text.split(/(\[[^\]]+\]\([^)]+\))/g);
   return parts.map((part, i) => {
     const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
-    if (!link) return <span key={i}>{part}</span>;
+    if (!link) return part;
     const href = link[2];
     const neo = /^(page|record|file|database):([0-9a-f-]{36})$/i.exec(href);
     return (
-      <a key={i} href={neo ? objectHref(neo[1], neo[2]) : href}>
+      <Link key={i} href={neo ? objectHref(neo[1], neo[2]) : href}>
         {link[1]}
-      </a>
+      </Link>
     );
   });
 }

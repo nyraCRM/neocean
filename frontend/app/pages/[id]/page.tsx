@@ -1,6 +1,14 @@
 "use client";
 
-import Link from "next/link";
+import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Link } from "@astryxdesign/core/Link";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Text } from "@astryxdesign/core/Text";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
 import { useParams, useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { DeleteControl, Provenance } from "@/components/ObjectChrome";
@@ -50,40 +58,38 @@ export default function PageView() {
   return (
     <Shell
       title="Page"
-      action={!edit && page ? <button className="btn" type="button" onClick={() => setEdit(true)}>Edit this page</button> : null}
+      action={!edit && page ? <Button label="Edit this page" variant="primary" onClick={() => setEdit(true)} /> : null}
     >
-      {error ? <p>{error}</p> : null}
+      {error ? <Text as="p">{error}</Text> : null}
       {page && !edit ? (
-        <>
-          <p className="crumbs">
+        <VStack gap={4}>
+          <Text color="secondary" as="p">
             <Link href="/browse">Browse</Link>
             {page.parent_path.length ? ` / ${page.parent_path.join(" / ")}` : ""}
-          </p>
-          <h1 className="view-title">{page.title}</h1>
+          </Text>
+          <Heading level={1}>{page.title}</Heading>
           <Provenance {...page.provenance} space_name={page.space_name} />
           <Markdown source={page.body} />
-          <h2>Child pages and tables</h2>
-          <ul>
+          <Heading level={2}>Child pages and tables</Heading>
+          <List>
             {page.children.map((child) => (
-              <li key={child.id}><Link href={objectHref(child.object_type, child.id)}>{child.object_type} · {child.title}</Link></li>
+              <ListItem key={child.id} href={objectHref(child.object_type, child.id)} label={`${child.object_type} · ${child.title}`} />
             ))}
-          </ul>
+          </List>
           <DeleteControl onDelete={async () => { await api(`/v1/pages/${id}`, { method: "DELETE" }); router.push("/browse"); }} />
-        </>
+        </VStack>
       ) : null}
       {page && edit ? (
-        <form className="stack" onSubmit={save}>
-          <h1 className="view-title">Edit this page</h1>
-          <label className="field-label" htmlFor="title">Title</label>
-          <input id="title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <label className="field-label" htmlFor="body">Markdown</label>
-          <textarea id="body" value={body} onChange={(e) => setBody(e.target.value)} />
-          <div className="row">
-            <button className="btn" type="submit">Save changes</button>
-            <button className="btn-secondary" type="button" onClick={() => { setEdit(false); setTitle(page.title); setBody(page.body); }}>Discard changes</button>
-          </div>
-          {saveError ? <p className="error">{saveError}</p> : null}
-        </form>
+        <VStack as="form" gap={3} onSubmit={save}>
+          <Heading level={1}>Edit this page</Heading>
+          <TextInput label="Title" value={title} onChange={setTitle} />
+          <TextArea label="Markdown" value={body} onChange={setBody} rows={16} />
+          <HStack gap={2}>
+            <Button label="Save changes" variant="primary" type="submit" />
+            <Button label="Discard changes" variant="secondary" onClick={() => { setEdit(false); setTitle(page.title); setBody(page.body); }} />
+          </HStack>
+          {saveError ? <Text as="p">{saveError}</Text> : null}
+        </VStack>
       ) : null}
     </Shell>
   );

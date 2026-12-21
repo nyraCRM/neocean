@@ -1,5 +1,8 @@
 "use client";
 
+import { Button } from "@astryxdesign/core/Button";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import { useState } from "react";
 
 export function Provenance({
@@ -14,9 +17,9 @@ export function Provenance({
   space_name: string;
 }) {
   return (
-    <p className="muted">
+    <Text color="secondary" as="p">
       {space_name} · {actor_type} {actor_name} · {new Date(updated_at).toLocaleString()}
-    </p>
+    </Text>
   );
 }
 
@@ -24,10 +27,10 @@ export function DeleteControl({ onDelete }: { onDelete: () => Promise<void> }) {
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState("");
   return (
-    <div>
-      <button
-        className="btn-secondary"
-        type="button"
+    <VStack gap={2}>
+      <Button
+        label={confirm ? "Confirm delete" : "Delete this object"}
+        variant="secondary"
         onClick={async () => {
           if (!confirm) {
             setConfirm(true);
@@ -39,10 +42,8 @@ export function DeleteControl({ onDelete }: { onDelete: () => Promise<void> }) {
             setError("Delete failed.");
           }
         }}
-      >
-        {confirm ? "Confirm delete" : "Delete this object"}
-      </button>
-      {error ? <p className="error">{error}</p> : null}
-    </div>
+      />
+      {error ? <Text as="p">{error}</Text> : null}
+    </VStack>
   );
 }

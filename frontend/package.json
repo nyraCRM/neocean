@@ -6,7 +6,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node --experimental-strip-types lib/markdown-blocks.check.mjs && node --experimental-strip-types lib/authoring.check.mjs"
+    "test": "node --experimental-strip-types lib/markdown-blocks.check.mjs && node --experimental-strip-types lib/authoring.check.mjs && node --experimental-strip-types lib/table-schema.check.mjs"
   },
   "dependencies": {
     "@astryxdesign/core": "0.7.30",

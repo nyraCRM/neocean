@@ -2,6 +2,7 @@
 
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
+import { ContextMenu, ContextMenuItem } from "@astryxdesign/core/ContextMenu";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -11,8 +12,8 @@ import { pixel, proportional, Table } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
-import { FormEvent, useEffect, useState } from "react";
-import { FolderIcon, PlusIcon } from "@/components/Icons";
+import { FormEvent, KeyboardEvent, useEffect, useState } from "react";
+import { FolderIcon, PencilIcon, PlusIcon } from "@/components/Icons";
 import { ContentSkeleton } from "@/components/ObjectChrome";
 import { Shell } from "@/components/Shell";
 import { api, Space } from "@/lib/api";
@@ -88,22 +89,17 @@ export default function SpacesSettingsPage() {
         <Table
           data={spaces as SpaceRow[]}
           idKey="id"
+          hasHover
           columns={[
             {
               key: "name",
               header: "Space",
               width: proportional(2),
-              renderCell: (space) => (
-                <HStack gap={2} vAlign="center">
-                  <Icon icon={FolderIcon} size="sm" color="secondary" />
-                  <Text weight="medium">{space.name || "Untitled space"}</Text>
-                </HStack>
-              ),
+              renderCell: (space) => <SpaceNameCell space={space} onSaved={reload} />,
             },
-            { key: "page_count", header: "Pages", width: pixel(80) },
-            { key: "database_count", header: "Tables", width: pixel(80) },
-            { key: "file_count", header: "Files", width: pixel(80) },
-            { key: "id", header: "Rename", width: pixel(280), renderCell: (space) => <RenameSpace space={space} onSaved={reload} /> },
+            { key: "page_count", header: "Pages", width: pixel(88) },
+            { key: "database_count", header: "Tables", width: pixel(88) },
+            { key: "file_count", header: "Files", width: pixel(88) },
           ]}
         />
       ) : null}
@@ -123,39 +119,87 @@ export default function SpacesSettingsPage() {
   );
 }
 
-function RenameSpace({ space, onSaved }: { space: Space; onSaved: () => Promise<void> }) {
+function SpaceNameCell({ space, onSaved }: { space: Space; onSaved: () => Promise<void> }) {
+  const [editing, setEditing] = useState(false);
   const [name, setName] = useState(space.name);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+
+  function startEdit() {
+    setName(space.name);
+    setEditing(true);
+  }
+
+  function cancelEdit() {
+    setName(space.name);
+    setEditing(false);
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      cancelEdit();
+    }
+  }
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    const next = name.trim();
+    if (!next || next === space.name) {
+      cancelEdit();
+      return;
+    }
+    setSaving(true);
+    try {
+      await api(`/v1/admin/spaces/${space.id}`, { method: "PATCH", body: JSON.stringify({ name: next }) });
+      await onSaved();
+      setEditing(false);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (editing) {
+    return (
+      <HStack as="form" gap={2} vAlign="center" onSubmit={save}>
+        <Icon icon={FolderIcon} size="sm" color="secondary" />
+        <TextInput
+          label="Rename space"
+          value={name}
+          onChange={setName}
+          onKeyDown={onKeyDown}
+          isLabelHidden
+          hasAutoFocus
+        />
+        <Button label="Save" variant="primary" size="sm" type="submit" isLoading={saving} />
+        <Button label="Cancel" variant="ghost" size="sm" isDisabled={saving} onClick={cancelEdit} />
+      </HStack>
+    );
+  }
 
   return (
-    <HStack
-      as="form"
-      gap={2}
-      vAlign="end"
-      onSubmit={async (e: FormEvent) => {
-        e.preventDefault();
-        const next = name.trim();
-        if (!next || next === space.name) return;
-        setSaving(true);
-        try {
-          await api(`/v1/admin/spaces/${space.id}`, { method: "PATCH", body: JSON.stringify({ name: next }) });
-          await onSaved();
-          setSaved(true);
-          window.setTimeout(() => setSaved(false), 1800);
-        } finally {
-          setSaving(false);
-        }
-      }}
+    <ContextMenu
+      label={`Actions for ${space.name || "Untitled space"}`}
+      menuContent={
+        <ContextMenuItem
+          label="Rename"
+          icon={<Icon icon={PencilIcon} size="sm" />}
+          onClick={startEdit}
+        />
+      }
     >
-      <TextInput label="Rename" value={name} onChange={setName} isLabelHidden />
-      <Button
-        label={saved ? "Saved" : "Save name"}
-        variant="secondary"
-        type="submit"
-        isLoading={saving}
-        isDisabled={!name.trim() || name.trim() === space.name}
-      />
-    </HStack>
+      <HStack gap={2} vAlign="center">
+        <Icon icon={FolderIcon} size="sm" color="secondary" />
+        <Text weight="medium">{space.name || "Untitled space"}</Text>
+        <Button
+          label={`Rename ${space.name || "space"}`}
+          tooltip="Rename space"
+          variant="ghost"
+          size="sm"
+          isIconOnly
+          icon={<Icon icon={PencilIcon} size="sm" color="secondary" />}
+          onClick={startEdit}
+        />
+      </HStack>
+    </ContextMenu>
   );
 }

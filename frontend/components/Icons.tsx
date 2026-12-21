@@ -78,6 +78,14 @@ export function PlusIcon(props: SvgProps) {
   );
 }
 
+export function PencilIcon(props: SvgProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M11.35 2.65a1.5 1.5 0 0 1 2.12 2.12L5.7 12.54 2.5 13.5l.96-3.2 7.89-7.65Z" />
+    </svg>
+  );
+}
+
 export function objectIconComponent(type: string) {
   switch (type) {
     case "space":

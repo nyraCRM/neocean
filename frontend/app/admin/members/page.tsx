@@ -3,7 +3,7 @@
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Table } from "@astryxdesign/core/Table";
+import { pixel, proportional, Table } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -42,13 +42,13 @@ export default function TeamPage() {
         data={members as MemberRow[]}
         idKey="id"
         columns={[
-          { key: "userid", header: "Member" },
-          { key: "is_admin", header: "Role", renderCell: (member) => member.is_admin ? "Admin" : "Member" },
-          { key: "created_at", header: "Created", renderCell: (member) => new Date(member.created_at).toLocaleString() },
-          { key: "id", header: "Password", renderCell: (member) => <SetPassword memberId={member.id} /> },
+          { key: "userid", header: "Member", width: proportional(1) },
+          { key: "is_admin", header: "Role", width: pixel(100), renderCell: (member) => member.is_admin ? "Admin" : "Member" },
+          { key: "created_at", header: "Created", width: pixel(180), renderCell: (member) => new Date(member.created_at).toLocaleString() },
+          { key: "id", header: "Password", width: pixel(280), renderCell: (member) => <SetPassword memberId={member.id} /> },
         ]}
       />
-      <VStack as="form" gap={3} maxWidth={640} onSubmit={async (e: FormEvent) => {
+      <VStack as="form" gap={3} onSubmit={async (e: FormEvent) => {
         e.preventDefault();
         await api("/v1/admin/members", { method: "POST", body: JSON.stringify({ userid, password }) });
         setUserid("");

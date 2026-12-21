@@ -23,7 +23,7 @@ export default function AccountPage() {
         <Heading level={1}>Account</Heading>
         <Text color="secondary" as="p">The signed-in human for this workspace.</Text>
       </VStack>
-      <VStack gap={3} maxWidth={640}>
+      <VStack gap={3}>
         <VStack gap={1}>
           <Text color="secondary">User id</Text>
           <Text>{me?.userid || "—"}</Text>

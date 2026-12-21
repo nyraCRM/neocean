@@ -82,15 +82,15 @@ export default function SpaceBrowsePage() {
               <ListItem key={item.id} href={`/files/${item.id}`} label={item.filename} />
             ))}
           </List>
-          <VStack as="form" gap={3} maxWidth={640} onSubmit={createPage}>
+          <VStack as="form" gap={3} onSubmit={createPage}>
             <TextInput label="Page title" value={pageTitle} onChange={setPageTitle} />
             <Button label="Create page" variant="secondary" type="submit" />
           </VStack>
-          <VStack as="form" gap={3} maxWidth={640} onSubmit={createTable}>
+          <VStack as="form" gap={3} onSubmit={createTable}>
             <TextInput label="Table title" value={tableTitle} onChange={setTableTitle} />
             <Button label="Create table" variant="secondary" type="submit" />
           </VStack>
-          <VStack as="form" gap={3} maxWidth={640} onSubmit={upload}>
+          <VStack as="form" gap={3} onSubmit={upload}>
             <FileInput label="File" value={file} onChange={(next) => setFile(Array.isArray(next) ? next[0] ?? null : next)} />
             <Button label="Upload file" variant="secondary" type="submit" />
           </VStack>

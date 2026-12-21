@@ -19,3 +19,7 @@ body {
 .skip:focus {
   top: var(--spacing-3);
 }
+
+#content [data-container-corner] {
+  margin-inline: 0;
+}

@@ -83,7 +83,6 @@ function toTreeItems(nodes: TreeNode[], pathname: string): TreeListItemData[] {
 }
 
 export function Shell({
-  title,
   action,
   children,
 }: {
@@ -124,6 +123,32 @@ export function Shell({
       cancelled = true;
     };
   }, [me, settings, pathname]);
+
+  useEffect(() => {
+    if (!me) return;
+    const timer = window.setTimeout(() => {
+      const box = (el: Element | null) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), top: Math.round(r.top), bottom: Math.round(r.bottom) };
+      };
+      const nav = document.querySelector("nav");
+      const content = document.getElementById("content");
+      const h1 = document.querySelector("h1");
+      const table = document.querySelector("table");
+      const form = document.querySelector("#content form");
+      const searchInput = document.querySelector("#search-form input");
+      const searchBtn = [...document.querySelectorAll("button")].find((b) => (b.textContent || "").includes("Search the workspace")) || null;
+      const footer = nav?.querySelector("button[aria-label='Collapse sidebar'], button[aria-label='Expand sidebar']")?.parentElement || null;
+      const wrap = table?.closest("[data-container-corner]") || table?.parentElement || null;
+      const wrapStyle = wrap ? getComputedStyle(wrap) : null;
+      const saveBtn = [...document.querySelectorAll("button")].find((b) => (b.textContent || "").includes("Save name")) || null;
+      // #region agent log
+      fetch("http://127.0.0.1:7336/ingest/a0899fb4-fa5b-4850-b6ea-e47f782d8441",{method:"POST",headers:{"Content-Type":"application/json","X-Debug-Session-Id":"a9e918"},body:JSON.stringify({sessionId:"a9e918",runId:"post-fix",hypothesisId:"A-F",location:"Shell.tsx:layout",message:"layout boxes",data:{path:location.pathname,vw:window.innerWidth,vh:window.innerHeight,nav:box(nav),content:box(content),h1:box(h1),table:box(table),form:box(form),searchInput:box(searchInput),searchBtn:box(searchBtn),footer:box(footer),wrap:box(wrap),wrapMargin: wrapStyle ? {left: wrapStyle.marginLeft, right: wrapStyle.marginRight} : null,saveBtn:box(saveBtn),shellTitle:(content?.firstElementChild?.textContent||"").trim(),h1Text:(h1?.textContent||"").trim(),tableVsTitle: h1 && table ? Math.round(h1.getBoundingClientRect().left - table.getBoundingClientRect().left) : null,tableRightGap: table ? Math.round(window.innerWidth - table.getBoundingClientRect().right) : null,contentRightGap: content ? Math.round(window.innerWidth - content.getBoundingClientRect().right) : null,searchStacked: searchInput && searchBtn ? searchBtn.getBoundingClientRect().top > searchInput.getBoundingClientRect().bottom - 1 : null},timestamp:Date.now()})}).catch(()=>{});
+      // #endregion
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [me, pathname]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -223,7 +248,6 @@ export function Shell({
 
   return (
     <>
-      <Link className="skip" href="#content">Skip to content</Link>
       <AppShell
         variant="surface"
         contentPadding={4}
@@ -266,10 +290,7 @@ export function Shell({
         }
       >
         <VStack gap={4} id="content">
-          <HStack hAlign="between" vAlign="center" gap={3}>
-            <Text color="secondary">{title}</Text>
-            {action}
-          </HStack>
+          {action ? <HStack hAlign="end" vAlign="center" gap={3}>{action}</HStack> : null}
           {children}
         </VStack>
       </AppShell>

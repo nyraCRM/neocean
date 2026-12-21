@@ -7,7 +7,7 @@ import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
-import { Table } from "@astryxdesign/core/Table";
+import { pixel, proportional, Table } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -131,6 +131,7 @@ export default function KeysPage() {
           {
             key: "name",
             header: "API key",
+            width: proportional(2),
             renderCell: (key) => (
               <VStack gap={0}>
                 <Text weight="semibold">{key.name}</Text>
@@ -141,6 +142,7 @@ export default function KeysPage() {
           {
             key: "can_read",
             header: "Access",
+            width: pixel(260),
             renderCell: (key) => key.revoked_at ? accessLabel(key) : (
               <HStack gap={2} wrap="wrap">
                 {(["can_read", "can_write", "can_delete"] as const).map((grant) => (
@@ -160,12 +162,14 @@ export default function KeysPage() {
           {
             key: "space_ids",
             header: "Spaces",
+            width: pixel(110),
             renderCell: (key) => key.space_ids.length === spaces.length ? "All spaces" : `${key.space_ids.length} spaces`,
           },
-          { key: "created_at", header: "Created", renderCell: (key) => new Date(key.created_at).toLocaleDateString() },
+          { key: "created_at", header: "Created", width: pixel(120), renderCell: (key) => new Date(key.created_at).toLocaleDateString() },
           {
             key: "id",
             header: "",
+            width: pixel(140),
             renderCell: (key) => !key.revoked_at ? (
               <Button
                 label={revokeId === key.id ? "Confirm revoke" : "Revoke key"}

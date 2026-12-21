@@ -68,7 +68,7 @@ export default function DatabasePage() {
                 : String(rec[p.id] ?? ""),
             }))}
           />
-          <VStack as="form" gap={3} maxWidth={640} onSubmit={addRecord}>
+          <VStack as="form" gap={3} onSubmit={addRecord}>
             <TextInput label="Title" value={title} onChange={setTitle} />
             <Button label="Create record" variant="primary" type="submit" />
           </VStack>

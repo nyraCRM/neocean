@@ -33,7 +33,7 @@ export default function RewritePage() {
         <Text color="secondary" as="p">The model that rewrites a search prompt before ranking.</Text>
       </VStack>
       {error ? <Text as="p">{error}</Text> : null}
-      <VStack as="form" gap={3} maxWidth={640} onSubmit={save}>
+      <VStack as="form" gap={3} onSubmit={save}>
         <RadioList label="Rewrite model" value={provider} onChange={setProvider}>
           <RadioListItem value="deepinfra" label="DeepInfra Qwen/Qwen3.5-9B" />
           <RadioListItem value="groq" label="Groq openai/gpt-oss-20b" />

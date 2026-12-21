@@ -3,7 +3,7 @@
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Table } from "@astryxdesign/core/Table";
+import { pixel, proportional, Table } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -40,14 +40,14 @@ export default function SpacesSettingsPage() {
         data={spaces as SpaceRow[]}
         idKey="id"
         columns={[
-          { key: "name", header: "Space", renderCell: (space) => space.name || "Untitled space" },
-          { key: "page_count", header: "Pages" },
-          { key: "database_count", header: "Tables" },
-          { key: "file_count", header: "Files" },
-          { key: "id", header: "Rename", renderCell: (space) => <RenameSpace space={space} onSaved={reload} /> },
+          { key: "name", header: "Space", width: proportional(2), renderCell: (space) => space.name || "Untitled space" },
+          { key: "page_count", header: "Pages", width: pixel(80) },
+          { key: "database_count", header: "Tables", width: pixel(80) },
+          { key: "file_count", header: "Files", width: pixel(80) },
+          { key: "id", header: "Rename", width: pixel(280), renderCell: (space) => <RenameSpace space={space} onSaved={reload} /> },
         ]}
       />
-      <VStack as="form" gap={3} maxWidth={640} onSubmit={async (e: FormEvent) => {
+      <VStack as="form" gap={3} onSubmit={async (e: FormEvent) => {
         e.preventDefault();
         await api("/v1/admin/spaces", { method: "POST", body: JSON.stringify({ name: spaceName }) });
         setSpaceName("");

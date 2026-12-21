@@ -2,7 +2,7 @@
 
 import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
-import { Table } from "@astryxdesign/core/Table";
+import { pixel, proportional, Table } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useEffect, useState } from "react";
@@ -27,10 +27,10 @@ export default function BrowsePage() {
         idKey="id"
         hasHover
         columns={[
-          { key: "name", header: "Space", renderCell: (space) => <Link href={`/browse/${space.id}`}>{space.name}</Link> },
-          { key: "page_count", header: "Pages" },
-          { key: "database_count", header: "Tables" },
-          { key: "file_count", header: "Files" },
+          { key: "name", header: "Space", width: proportional(2), renderCell: (space) => <Link href={`/browse/${space.id}`}>{space.name}</Link> },
+          { key: "page_count", header: "Pages", width: pixel(80) },
+          { key: "database_count", header: "Tables", width: pixel(80) },
+          { key: "file_count", header: "Files", width: pixel(80) },
         ]}
       />
     </Shell>

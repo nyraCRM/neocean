@@ -86,7 +86,7 @@ function SearchView({ initial }: { initial: string }) {
         <Text color="secondary" as="p">Search pages, records, and files in this workspace.</Text>
       </VStack>
       <VStack as="form" id="search-form" gap={3} onSubmit={onSubmit}>
-        <HStack gap={3} vAlign="end" wrap="wrap">
+        <HStack gap={3} vAlign="end" width="100%">
           <TextInput
             label="Search"
             type="search"
@@ -94,7 +94,6 @@ function SearchView({ initial }: { initial: string }) {
             hasAutoFocus
             value={prompt}
             onChange={setPrompt}
-            width="100%"
           />
           <Button label="Search the workspace" variant="primary" type="submit" />
         </HStack>

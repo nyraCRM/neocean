@@ -1,0 +1,24 @@
+# Rust
+/backend/target/
+**/*.rs.bk
+
+# Node / Next.js
+/frontend/node_modules/
+/frontend/.next/
+/frontend/out/
+/frontend/.vercel/
+.pnpm-store/
+
+# Python (Headroom tooling, eval scripts)
+__pycache__/
+*.py[cod]
+.venv/
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+*.swp

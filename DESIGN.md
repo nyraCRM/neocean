@@ -97,7 +97,7 @@ Ground `sage` and effect `grain-gradient` were dealt with the marketing hero. Th
 2. **Answer, then ranked results, then the object.** The path is prompt → sourced answer → ranked list → object. The answer quotes the original document and names the section when one exists. Browse exists for when search is the wrong tool.
 3. **The work is the visual.** A result row, a markdown page, a record table, a file with extracted text. No stock photograph, no illustration of "knowledge", no empty grey panel where a result should be.
 4. **Provenance is part of the object.** Actor, actor type, timestamp, and space sit on the object and on each audit row. A result a human cannot attribute is incomplete.
-5. **One filled button per view.** Search the workspace on the home view. Save changes on Correct. Create key on Admin. Everything else is a text link or a secondary button.
+5. **One filled button per view.** Search the workspace on the home view. Save changes on Correct. Create key on API Keys. Everything else is a text link or a secondary button.
 6. **Authorisation never leaks in the UI.** A missing object and a forbidden object share one message: this object is not available. Titles and snippets from spaces a key cannot see never appear, including in empty-state hints.
 7. **The frontend never talks to Postgres.** Every list, result, and write goes to the Rust backend.
 
@@ -112,6 +112,9 @@ The signed-in app is a tool chrome, not a marketing page.
 |        +------------------------------------------+
 | Search |                                          |
 | Browse |   main                                   |
+| Space  |                                          |
+|  Page  |                                          |
+|   Sub  |                                          |
 | Audit  |                                          |
 | Admin  |                                          |
 |        |                                          |
@@ -120,7 +123,9 @@ The signed-in app is a tool chrome, not a marketing page.
 +--------+------------------------------------------+
 ```
 
-- Left rail, 240px from 1024px up, collapsible to 60px with ⌘B: logo and Neocean, a Search… ⌘K control, then Search, Browse, Audit, Admin. The current item has `aria-current="page"` and a coral tint fill. The foot of the rail shows the signed-in userid and **Sign out**. Admin swaps the rail to Spaces, Members, Agent keys, and Rewrite model.
+- Left rail, 240px from 1024px up, collapsible to 60px with ⌘B: logo and Neocean, a Search… ⌘K control, then Search, Browse, Audit, API Keys, and Settings. The current item has `aria-current="page"` and a coral tint fill. The foot of the rail shows the signed-in userid and **Sign out**. Settings swaps the rail to Spaces, Team, Rewrite, and Account.
+- Under Browse, the rail shows the one workspace by name, then each space. A space expands to its pages and subpages. A human clicks a page to open it. Nested pages indent 16px a level. Tables stay labelled as tables in that tree. Files are not listed in the rail; they stay on the space view. When the rail is collapsed to 60px, the tree is hidden and Browse still opens it.
+- An empty space shows one line in the tree: "No pages in this space." The space view is where a human creates the first page.
 - No desktop top bar. The page title sits in the main column. Object actions sit above the object.
 - Main: one column of work, max 1120px, 16px side padding on a phone, 32px from 1024.
 - Under 1024px the rail becomes a menu button and a full-screen sheet. v1 is not a mobile app; the web UI still has to work at 390px and must not scroll sideways at 320px.
@@ -131,7 +136,7 @@ The skip link is the first tab stop. Focus rings are 2px in coral `#e25f50`, dra
 
 ## 7. Surfaces
 
-PRD section 8 is the list. Each surface below is one route. Do not add a seventh.
+PRD section 8 is the list. Search, browse, object view, audit, API keys, and settings are the signed-in routes.
 
 ### 7.1 Sign in
 
@@ -172,11 +177,12 @@ A row lifts 2px on hover only if the whole row is the link. The list does not pa
 
 ### 7.3 Browse
 
-Secondary path.
+Secondary path. The sidebar tree is the fast way to open a page a human already knows. Browse is the full space view.
 
 1. Space list: name, object counts if the API returns them.
 2. Inside a space: one mixed tree of pages and tables, plus a file list. A table nested in a page sits under that page. A page nested under a row sits under that row. Files stay a separate labelled group.
 3. A table opens as records. Columns are the database properties. A row opens the record.
+4. A human can create a page, create a table, or upload a file from the space view. The lead line says what the space holds and that those three actions are available.
 
 The mixed tree is a nested list with disclosure buttons. It is not a canvas. Nested depth is shown by indent, 16px a level. A page row and a table row are both tree items; the type label distinguishes them.
 
@@ -199,7 +205,7 @@ Shared header on every object:
 
 **File.** Filename, media type, size, download of the original. If extraction succeeded, the extracted text below, in a reading column of 62 characters at most. If extraction failed, one line: "Text extraction failed. The file is stored and searchable by filename." The original stays downloadable.
 
-Images and PDFs: show the original when the browser can, with the extracted text under it. No caption under the image. The filename is the heading, not a caption.
+Images and PDFs: show the original when the browser can, with the extracted text under it. No caption under the image. The filename is the heading, not a caption. An image has no extracted text in v1; the view is the image and the download. A CSV shows its text under the filename, and the original stays downloadable.
 
 ### 7.5 Correct
 
@@ -219,14 +225,15 @@ A reverse-chronological list of writes. Each row: time, actor type, actor name, 
 
 Filters: space, actor type, object type. No charts. The list is the audit.
 
-### 7.7 Admin
+### 7.7 API Keys and Settings
 
-Three groups on one page, each with an `h2`.
+API Keys is its own route. Settings is a nested rail: Spaces, Team, Rewrite, Account.
 
-1. **Spaces.** Name, create, rename. Humans in v1 can open every space; the list is still the retrieval boundary for agent keys.
-2. **Members.** Human accounts in the workspace: userid, created time. **Add member** asks for userid and initial password. **Set password** on the row asks for a new password. The password is sent to the backend and is not shown again. No invite email.
-3. **Agent keys.** Name, prefix of the secret (never the full secret after creation), allowed spaces, and three independent grants: Read, Write, Delete. **Create key** asks for the name, spaces, and those three checkboxes, then shows the secret once, with a copy control, then never again. The same three checkboxes stay editable on the row. **Revoke key** is a confirm on the row.
-4. **Rewrite model.** A labelled pair of radios: DeepInfra `Qwen/Qwen3.5-9B` (default) and Groq `openai/gpt-oss-20b`. Saving switches the active model. One line under the control: "If rewrite fails, search uses the original prompt."
+1. **API Keys.** Search, active/revoked toggle, and a table of name, prefix, access, spaces, and created time. **Create key** opens a dialog for the name, spaces, and three independent grants: Read, Write, Delete. The secret is shown once, with a copy control, then never again. The same three checkboxes stay editable on the row. **Revoke key** is a confirm on the row.
+2. **Spaces.** Name, create, rename. Humans in v1 can open every space; the list is still the retrieval boundary for agent keys.
+3. **Team.** Human accounts in the workspace: userid, created time. **Add member** asks for userid and initial password. **Set password** on the row asks for a new password. The password is sent to the backend and is not shown again. No invite email.
+4. **Rewrite.** A labelled pair of radios: DeepInfra `Qwen/Qwen3.5-9B` (default) and Groq `openai/gpt-oss-20b`. Saving switches the active model. One line under the control: "If rewrite fails, search uses the original prompt."
+5. **Account.** Signed-in userid, role, and sign out.
 
 No billing, no org signup, no cross-tenant admin.
 
@@ -278,8 +285,10 @@ App strings, locked:
 | Home primary | Search the workspace |
 | Answer label | Answer |
 | Browse `h1` | Browse spaces |
+| Empty space tree | No pages in this space. |
 | Audit `h1` | Audit writes |
-| Admin `h1` | Admin |
+| API Keys `h1` | API Keys |
+| Settings `h1` | Spaces, Team, Rewrite, or Account |
 | Correct primary | Save changes |
 | Delete | Delete this object |
 | Confirm delete | Confirm delete |

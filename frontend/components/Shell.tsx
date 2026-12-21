@@ -4,21 +4,25 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { api, Me } from "@/lib/api";
+import { api, Me, objectHref, Space } from "@/lib/api";
+
+type TreeNode = { object_type: string; id: string; title: string; children: TreeNode[] };
+type SpaceTree = { space: Space; tree: TreeNode[] };
 
 const NAV = [
   { href: "/", label: "Search", group: "Workspace", icon: "search" },
   { href: "/browse", label: "Browse", group: "Workspace", icon: "browse" },
   { href: "/audit", label: "Audit", group: "Workspace", icon: "audit" },
-  { href: "/admin", label: "Admin", group: "Developer", icon: "admin", admin: true },
+  { href: "/keys", label: "API Keys", group: "Developer", icon: "keys", admin: true },
+  { href: "/admin", label: "Settings", group: "Developer", icon: "admin", admin: true },
 ] as const;
 
-const ADMIN_NAV = [
-  { href: "/admin#spaces", label: "Spaces" },
-  { href: "/admin#members", label: "Members" },
-  { href: "/admin#keys", label: "Agent keys" },
-  { href: "/admin#rewrite", label: "Rewrite model" },
-];
+const SETTINGS_NAV = [
+  { href: "/admin", label: "Spaces", group: "Organization", icon: "browse" },
+  { href: "/admin/members", label: "Team", group: "Organization", icon: "team" },
+  { href: "/admin/rewrite", label: "Rewrite", group: "Organization", icon: "rewrite" },
+  { href: "/admin/account", label: "Account", group: "Personal", icon: "account" },
+] as const;
 
 function navCurrent(href: string, pathname: string) {
   if (href === "/") return pathname === "/";
@@ -27,6 +31,7 @@ function navCurrent(href: string, pathname: string) {
       (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
     );
   }
+  if (href === "/admin") return pathname === "/admin";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -54,8 +59,27 @@ function Icon({ name }: { name: string }) {
   if (name === "browse") return <svg {...common}><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h7" /></svg>;
   if (name === "audit") return <svg {...common}><path d="M3 12.5 6.2 8l2.3 2.4L13 4.5" /></svg>;
   if (name === "admin") return <svg {...common}><circle cx="8" cy="8" r="2.2" /><path d="M8 2.4v1.4M8 12.2v1.4M2.4 8h1.4M12.2 8h1.4M4 4l1 1M11 11l1 1M12 4l-1 1M5 11l-1 1" /></svg>;
+  if (name === "keys") return <svg {...common}><circle cx="5.5" cy="8" r="2.2" /><path d="M7.6 8H13.5M11.2 8v2.2" /></svg>;
+  if (name === "team") return <svg {...common}><circle cx="6" cy="6" r="2" /><path d="M2.8 12.2c.4-2 1.7-3 3.2-3s2.8 1 3.2 3" /><circle cx="11" cy="6.4" r="1.6" /><path d="M10.2 12.2c.3-1.4 1.2-2.2 2.4-2.2" /></svg>;
+  if (name === "rewrite") return <svg {...common}><path d="M3 4.5h10M3 8h7M3 11.5h5" /></svg>;
+  if (name === "account") return <svg {...common}><circle cx="8" cy="6" r="2.2" /><path d="M3.5 13c.6-2.4 2.3-3.6 4.5-3.6s3.9 1.2 4.5 3.6" /></svg>;
   if (name === "collapse") return <svg {...common}><rect x="2.5" y="3" width="11" height="10" rx="1.5" /><path d="M6.5 3v10" /></svg>;
   return null;
+}
+
+function RailTree({ nodes, depth }: { nodes: TreeNode[]; depth: number }) {
+  return (
+    <ul className="rail-tree" style={{ paddingLeft: depth ? 16 : 0 }}>
+      {nodes.map((node) => (
+        <li key={node.id}>
+          <Link href={objectHref(node.object_type, node.id)}>
+            <span>{node.object_type === "database" ? `Table · ${node.title}` : node.title}</span>
+          </Link>
+          {node.children.length ? <RailTree nodes={node.children} depth={depth + 1} /> : null}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export function Shell({
@@ -77,6 +101,7 @@ export function Shell({
   const collapsed = useSyncExternalStore(subscribeRail, railCollapsed, () => false);
   const [palette, setPalette] = useState(false);
   const [query, setQuery] = useState("");
+  const [trees, setTrees] = useState<SpaceTree[]>([]);
   const settings = pathname.startsWith("/admin");
 
   useEffect(() => {
@@ -84,6 +109,25 @@ export function Shell({
       .then(setMe)
       .catch(() => router.replace("/signin"));
   }, [router]);
+
+  useEffect(() => {
+    if (!me || settings) return;
+    let cancelled = false;
+    api<{ spaces: Space[] }>("/v1/spaces")
+      .then(async (d) => {
+        const next = await Promise.all(
+          d.spaces.map(async (space) => {
+            const data = await api<{ tree: TreeNode[] }>(`/v1/spaces/${space.id}/tree`);
+            return { space, tree: data.tree };
+          }),
+        );
+        if (!cancelled) setTrees(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [me, settings, pathname]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -142,10 +186,6 @@ export function Shell({
     main.focus();
   }
 
-  function toggleRail() {
-    setRailCollapsed(!railCollapsed());
-  }
-
   function goSearch(event: React.FormEvent) {
     event.preventDefault();
     const q = query.trim();
@@ -166,24 +206,17 @@ export function Shell({
 
   const items = NAV.filter((item) => !("admin" in item && item.admin) || me.is_admin);
   const groups = ["Workspace", "Developer"] as const;
+  const settingGroups = ["Organization", "Personal"] as const;
 
   const nav = (
     <nav className="nav" aria-label="Workspace">
       {settings ? (
         <>
-          <Link href="/" className="nav-link" onClick={() => setMenu(false)}>← Back to the app</Link>
-          {ADMIN_NAV.map((item) => (
-            <Link key={item.href} href={item.href} onClick={() => setMenu(false)}>{item.label}</Link>
-          ))}
-        </>
-      ) : (
-        groups.map((group) => {
-          const groupItems = items.filter((item) => item.group === group);
-          if (!groupItems.length) return null;
-          return (
+          <Link href="/" aria-label="Settings, back to the app" onClick={() => setMenu(false)}>← <span>Settings</span></Link>
+          {settingGroups.map((group) => (
             <div key={group}>
               <p className="nav-label">{group}</p>
-              {groupItems.map((item) => (
+              {SETTINGS_NAV.filter((item) => item.group === group).map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
@@ -195,8 +228,42 @@ export function Shell({
                 </Link>
               ))}
             </div>
-          );
-        })
+          ))}
+        </>
+      ) : (
+        <>
+          {groups.map((group) => {
+            const groupItems = items.filter((item) => item.group === group);
+            if (!groupItems.length) return null;
+            return (
+              <div key={group}>
+                <p className="nav-label">{group}</p>
+                {groupItems.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={navCurrent(item.href, pathname) ? "page" : undefined}
+                    onClick={() => setMenu(false)}
+                  >
+                    <Icon name={item.icon} />
+                    <span>{item.label}</span>
+                  </Link>
+                ))}
+              </div>
+            );
+          })}
+          <div className="rail-spaces">
+            <p className="nav-label">Neocean</p>
+            {trees.map(({ space, tree }) => (
+              <div key={space.id} className="rail-space">
+                <Link href={`/browse/${space.id}`} onClick={() => setMenu(false)}>
+                  <span>{space.name || "Untitled space"}</span>
+                </Link>
+                {tree.length ? <RailTree nodes={tree} depth={0} /> : <p className="muted rail-empty">No pages in this space.</p>}
+              </div>
+            ))}
+          </div>
+        </>
       )}
     </nav>
   );
@@ -208,7 +275,7 @@ export function Shell({
           <Image src="/logo.png" alt="" width={28} height={28} />
           <span>Neocean</span>
         </Link>
-        <button className="icon-btn" type="button" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={toggleRail}>
+        <button className="icon-btn" type="button" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setRailCollapsed(!railCollapsed())}>
           <Icon name="collapse" />
         </button>
       </div>

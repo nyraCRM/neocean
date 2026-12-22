@@ -174,12 +174,12 @@ workflow in v1.
 
 Do not propose, scaffold, or partially build these. They are out of scope for v1:
 
-- A Notion-class block editor, slash commands, or a visual page canvas (page body is markdown)
+- A rich block editor, slash commands, or a visual page canvas (page body is markdown)
 - Multi-tenant SaaS billing, org signup, or customer isolation beyond the reserved tenant field
 - Public sharing, guest access, or a published docs site
 - Real-time collaborative editing
 - Workflows, automations, or agent orchestration inside Neocean
-- Import connectors for Notion, Drive, or email
+- Import connectors for external wikis, Drive, or email
 - Per-page ACLs beyond space membership
 - Mobile apps
 - On-prem or self-hosted packaging

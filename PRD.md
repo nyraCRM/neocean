@@ -3,13 +3,13 @@
 **Product:** Neocean  
 **Status:** Draft for v1  
 **Date:** 2026-12-21  
-**Source brief:** Search-First Notion Alternative Brief (Neocean / PSRI), Supermemory space `Neocean`
+**Source brief:** Search-First Knowledge Workspace Brief (Neocean / PSRI), Supermemory space `Neocean`
 
 ## 1. Problem
 
-Notion is built around humans authoring pages in a rich block editor. That model weakens when most content is already written by AI agents. The expensive surface becomes a heavy editor, while the real bottleneck is finding the right page, record, or file from an imprecise natural-language request.
+Traditional knowledge tools are built around humans authoring pages in a rich block editor. That model weakens when most content is already written by AI agents. The expensive surface becomes a heavy editor, while the real bottleneck is finding the right page, record, or file from an imprecise natural-language request.
 
-Teams still need the objects Notion made familiar: pages, databases, files, and search. They do not need a Notion-class authoring canvas as the center of the product.
+Teams still need familiar workspace objects: pages, databases, files, and search. They do not need a heavy block-based authoring canvas as the center of the product.
 
 Neocean is a search-first knowledge system. Agents create and update content through MCP and API. Humans search, browse, correct, and audit. Ranked retrieval is the default path for both.
 
@@ -89,12 +89,12 @@ v1 ships one hosted workspace with:
 
 ### Non-goals for v1
 
-- Notion-class block editor, slash commands, or a full visual page canvas
+- Rich block editor, slash commands, or a full visual page canvas
 - Multi-tenant SaaS billing, org signup, or customer isolation beyond the reserved tenant field
 - Public sharing, guest access, or a published docs site
 - Real-time collaborative editing
 - Workflows, automations, or agent orchestration inside Neocean
-- Import connectors for Notion, Drive, or email
+- Import connectors for external wikis, Drive, or email
 - Per-page ACLs beyond space membership
 - Mobile apps
 - On-prem or self-hosted packaging
@@ -395,7 +395,7 @@ Required surfaces:
 - **Audit:** recent changes with actor and timestamp. Rows include restored, rolled back, verified, and unverified, as well as created, updated, and deleted.
 - **Admin:** manage spaces, human members, and agent keys, including which spaces a key can access and whether that key may read, write, and delete. Admins can also toggle the active rewrite model between DeepInfra `Qwen/Qwen3.5-9B` and Groq `openai/gpt-oss-20b`.
 
-Humans can create content in the UI. The UI should not grow into a Notion-class editor in v1.
+Humans can create content in the UI. The UI should not grow into a full block editor in v1.
 
 ## 9. Auth, access, and tenancy
 

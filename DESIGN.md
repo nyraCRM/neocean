@@ -35,7 +35,7 @@ Rules from that skill that apply only if a public page is later requested: one s
 | Trade | developer tool (MCP, API keys, ranked retrieval) |
 | What it is | A search-first knowledge workspace. Agents write pages, records, and files. Humans search, browse, correct, and audit. |
 | Who uses the UI | Humans in the single workspace. Agents use MCP and do not need the UI. |
-| Who it is not for | Teams that want a Notion-class block editor, public sharing, or a published docs site. |
+| Who it is not for | Teams that want a rich block editor, public sharing, or a published docs site. |
 | Main action | Search the workspace |
 | Radius | sharp (developer tool) |
 | Voice | technical-dry: exact, not cold; the product as the subject; house words from the PRD (space, page, record, file, agent key, provenance) |

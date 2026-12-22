@@ -8,6 +8,7 @@
 /frontend/out/
 /frontend/.vercel/
 .pnpm-store/
+*.tsbuildinfo
 
 # Python (Headroom tooling, eval scripts)
 __pycache__/
@@ -18,6 +19,21 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Local agent configs, skills, and internal working docs
+.cursor/
+.impeccable/
+.taste-skill/
+AGENTS.md
+frontend/AGENTS.md
+PRD.md
+DESIGN.md
+PRODUCT.md
+
+# Local UI previews and screenshots
+preview.html
+preview-signin.html
+shots/
 
 # OS / editor
 .DS_Store

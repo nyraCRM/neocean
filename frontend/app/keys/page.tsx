@@ -3,11 +3,13 @@
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { CodeBlock } from "@astryxdesign/core/CodeBlock";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
+import { Section } from "@astryxdesign/core/Section";
 import { pixel, proportional, Table } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -16,7 +18,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { KeyIcon, PlusIcon } from "@/components/Icons";
 import { ContentSkeleton } from "@/components/ObjectChrome";
 import { Shell } from "@/components/Shell";
-import { api, Space } from "@/lib/api";
+import { api, mcpUrl, Space } from "@/lib/api";
 
 type Key = {
   id: string;
@@ -49,6 +51,7 @@ export default function KeysPage() {
   const [createError, setCreateError] = useState("");
   const [secret, setSecret] = useState("");
   const [copied, setCopied] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
   const [revokeId, setRevokeId] = useState("");
   const [revoking, setRevoking] = useState(false);
   const [error, setError] = useState("");
@@ -130,6 +133,52 @@ export default function KeysPage() {
         <Heading level={1}>API Keys</Heading>
         <Text color="secondary" as="p">Create keys that let agents use MCP and the API.</Text>
       </VStack>
+      <Section variant="muted" padding={4}>
+        <VStack gap={3}>
+          <VStack gap={0.5}>
+            <Heading level={2}>MCP Server</Heading>
+            <Text color="secondary" type="supporting">
+              Connect AI agents over HTTP MCP using any active key below as a Bearer token.
+            </Text>
+          </VStack>
+          <HStack gap={2} vAlign="center" wrap="wrap">
+            <Text type="supporting" color="secondary">URL:</Text>
+            <Text type="code">{mcpUrl()}</Text>
+            <Button
+              label={copiedUrl ? "Copied" : "Copy URL"}
+              variant="secondary"
+              size="sm"
+              icon={<Icon icon={copiedUrl ? "check" : "copy"} />}
+              onClick={async () => {
+                await navigator.clipboard.writeText(mcpUrl());
+                setCopiedUrl(true);
+                window.setTimeout(() => setCopiedUrl(false), 2000);
+              }}
+            />
+          </HStack>
+          <CodeBlock
+            title="mcp.json"
+            language="json"
+            code={JSON.stringify(
+              {
+                mcpServers: {
+                  neocean: {
+                    url: mcpUrl(),
+                    headers: {
+                      Authorization: `Bearer ${secret || "YOUR_API_KEY"}`,
+                    },
+                  },
+                },
+              },
+              null,
+              2,
+            )}
+            width="100%"
+            size="sm"
+            hasCopyButton
+          />
+        </VStack>
+      </Section>
       {error ? <Banner status="error" title={error} collapsible={false} /> : null}
       {secret ? (
         <Banner

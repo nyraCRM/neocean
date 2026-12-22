@@ -30,6 +30,10 @@ export function fileUrl(id: string) {
   return `${API}/v1/files/${id}/content`;
 }
 
+export function mcpUrl() {
+  return `${API.replace(/\/$/, "")}/mcp`;
+}
+
 export type Me = {
   userid: string;
   is_admin: boolean;
